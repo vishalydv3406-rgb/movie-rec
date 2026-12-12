@@ -2,12 +2,12 @@ from fastapi import APIRouter, HTTPException
 
 from planner import Options, plan
 
-from .ml import catalog
-
 router = APIRouter(prefix="/api/v1/double-features", tags=["movie nights"])
 
 
 def solve(body: Options, optimal: bool) -> dict:
+    from .ml import catalog
+
     outcome = plan(catalog(), body, optimal)
     if not outcome:
         raise HTTPException(404, "No programme fits these constraints")

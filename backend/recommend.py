@@ -1,11 +1,10 @@
 """Recommendation endpoints and compatibility responses."""
 
-import numpy as np
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
-from . import cache, live, ml, monitor
+from . import cache, live, monitor
 from .db import History, Preference, Rating, RecommendationLog, User, Watchlist
 from .library import DB, Limit, Owner
 
@@ -13,6 +12,10 @@ router = APIRouter(tags=["recommendations"])
 
 
 def similar_rows(movie_id: int, limit: int) -> list:
+    import numpy as np
+
+    from . import ml
+
     stamp = ml.version()
     name = cache.key("similar", stamp, movie_id, limit)
     hit = cache.read(name)
@@ -43,6 +46,8 @@ def similar(movie_id: int, limit: Limit = 10) -> dict:
 
 @router.get("/recommend/tfidf")
 def tfidf(title: str = Query(min_length=1, max_length=180), top_n: int = Query(10, ge=1, le=50)) -> list:
+    from . import ml
+
     match = max(
         (f for f in ml.catalog().values() if f.title.casefold() == title.strip().casefold()),
         key=lambda f: f.votes,
@@ -88,6 +93,8 @@ async def trending(genre: str | None = None, limit: int = Query(12, ge=1, le=20)
 
 
 def generate(db, user, limit):
+    from . import ml
+
     peers = db.execute(
         select(User.id, User.revision)
         .join(Preference)
@@ -112,6 +119,8 @@ def generate(db, user, limit):
 
 
 def compute(db, user, limit):
+    from . import ml
+
     excluded = set()
     for table in (Rating, Watchlist, History):
         stmt = select(table.movie_id).where(table.user_id == user.id)

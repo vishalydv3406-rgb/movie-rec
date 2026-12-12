@@ -57,6 +57,8 @@ FastAPI uses synchronous SQLAlchemy sessions in worker threads with bounded Post
 
 ### Vercel
 
+The public archive uses a compact, precomputed snapshot in `backend/archive.json.gz`. The homepage reads only the first twelve cards. Search and similar-film links use the remaining index without fitting a model during the request. Refresh it with `python -m scripts.build_archive` whenever the bundled CSV or TF-IDF features change, then commit the generated file. The authenticated recommendation API continues to use live account activity.
+
 Deploy the repository root with the FastAPI preset and default install and build settings. Python 3.12, `pyproject.toml` and `uv.lock` define the API environment. After editing API dependencies, run `uv lock` and commit both files. The entry point is `main:app`. The root page serves a lightweight archive with search and similar films directly from the CSV. Check `/health` and `/docs`.
 
 For accounts, set `DATABASE_URL` to a managed PostgreSQL database, set a strong `JWT_SECRET` and `APP_ENV=production`, then run migrations and the importer against that database from the full environment below. Use `/ready` to verify the imported catalog. Serverless local storage cannot persist accounts. Host the full Streamlit interface and Celery services separately or run Compose. The existing requirements files cover the full stack.

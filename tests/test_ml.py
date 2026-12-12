@@ -42,3 +42,22 @@ def test_endpoints(client):
     result = client.get("/api/v1/recommendations/personalized?limit=4", headers=h)
     assert len(result.json()["items"]) == 4 and result.json()["items"][0]["why"]
     assert client.get("/home").status_code == 503
+
+
+def test_fast_archive(client, monkeypatch):
+    from backend import archive_page, ml
+    from catalog import discover
+
+    expected = [f.id for f in discover(ml.catalog().values(), "star")[:12]]
+    related = client.get("/api/v1/recommendations/similar/862?limit=12").json()["items"]
+    monkeypatch.setattr(ml, "ranker", lambda *_: pytest.fail("Archive should not start the model"))
+    archive_page.searchable.cache_clear()
+    home = client.get("/")
+    assert "s-maxage" in home.headers["cache-control"] and "45,421" in home.text
+    assert archive_page.searchable.cache_info().currsize == 0
+    assert [film.id for film in archive_page.search("star")] == expected
+    assert client.get("/?q=star").headers["cache-control"].startswith("private")
+    assert client.get("/?similar=999999999").status_code == 404
+    page = client.get("/?similar=862")
+    assert "s-maxage" in page.headers["cache-control"]
+    assert all(f'?similar={item["tmdb_id"]}"' in page.text for item in related)

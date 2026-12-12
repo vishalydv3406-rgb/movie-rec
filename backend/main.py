@@ -73,6 +73,15 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
         monitor.latency.labels(route).observe(elapsed)
         if path.startswith("/api/v1/"):
             response.headers["Cache-Control"] = "no-store"
+        elif path == "/" and response.status_code == 200 and request.method == "GET":
+            # Search input is reflected in the page. Only share the fixed homepage and public film links.
+            params = request.query_params
+            public = not params or (list(params) == ["similar"] and len(params.getlist("similar")) == 1)
+            response.headers["Cache-Control"] = (
+                "public, max-age=300, s-maxage=86400, stale-while-revalidate=3600"
+                if public
+                else "private, max-age=60"
+            )
         log.info(
             json.dumps(
                 dict(
