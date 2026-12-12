@@ -115,7 +115,7 @@ def warm():
         active = select(Login.user_id).where(Login.expires > now()).distinct()
         users = db.scalars(select(User).where(User.id.in_(active)).order_by(User.id).limit(50)).all()
         for user in users:
-            generate(db, user, 8)
+            generate(db, user, 9)
         return len(users)
 
 

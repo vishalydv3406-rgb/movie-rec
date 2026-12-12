@@ -10,11 +10,9 @@ from . import account
 def save(cards, pause, saved):
     if account.active():
         ids = [m["tmdb_id"] for m in cards]
-        if not account.call("plans", "POST", dict(movie_ids=ids, intermission=pause)):
+        if not account.call("plans", "POST", dict(movie_ids=ids, intermission=pause, save_to_watchlist=True)):
             return False
-        for mid in ids:
-            if mid not in saved:
-                account.toggle(mid)
+        saved.update(dict.fromkeys(ids))
         return True
     saved.update({m["tmdb_id"]: m for m in cards})
     return True

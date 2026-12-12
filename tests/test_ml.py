@@ -25,6 +25,8 @@ def test_ranker(monkeypatch):
     assert model.rank(profiles, 1, {3}, Settings(end_year=1999))[0]["tmdb_id"] == 2
     assert model.rank({}, 1, set(), Settings(max_minutes=80)) == []
     assert Ranker({}, fit([])).rank({}, 1, set(), Settings()) == []
+    empty = Film(1, "A", 0, 0, 0, 0, (), "", "", "")
+    assert Ranker({1: empty}, fit([empty])).similarity({1: 1}).tolist() == [0]
     monkeypatch.setenv("CONTENT_WEIGHT", "-1")
     with pytest.raises(ValueError):
         weights()

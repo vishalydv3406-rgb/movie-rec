@@ -56,6 +56,16 @@ jobs:
           curl --retry 45 --retry-all-errors --retry-delay 3 -fsS http://localhost:8000/ready
           curl --retry 30 --retry-all-errors --retry-delay 3 -fsS http://localhost:8501/_stcore/health
           docker compose exec -T api python -m scripts.smoke
+      - name: Validate Prometheus and Grafana provisioning
+        run: |
+          export GRAFANA_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$GRAFANA_PASSWORD"
+          stack=(docker compose -f docker-compose.yml -f monitoring/compose.yml)
+          "${stack[@]}" up -d --no-deps prometheus grafana
+          "${stack[@]}" exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+          curl --retry 20 --retry-all-errors --retry-delay 3 -fsS -u "admin:$GRAFANA_PASSWORD" http://127.0.0.1:3000/api/dashboards/uid/matinee-api | jq -e '.dashboard.panels | length == 8'
+          curl --retry 10 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:9090/-/ready
+          "${stack[@]}" stop grafana prometheus
       - name: Save the tested image for release
         if: github.event_name == 'push' && vars.ENABLE_AWS_DEPLOY == 'true'
         run: docker save matinee-app:local | gzip > matinee.tar.gz
@@ -66,7 +76,7 @@ jobs:
           path: matinee.tar.gz
           retention-days: 1
       - if: always()
-        run: docker compose down
+        run: docker compose down --remove-orphans
   deploy:
     needs: containers
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_AWS_DEPLOY == 'true'

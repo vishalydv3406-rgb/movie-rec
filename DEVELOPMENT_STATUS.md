@@ -33,6 +33,22 @@ Signed-in screens use a trusted API independent of the public live-feed URL. Set
 
 The expanded local suite passed 16 tests with one upstream Starlette TestClient deprecation warning. Ruff check and format passed. Docker Desktop initially disconnected, then recovered. The PostgreSQL and Redis containers became healthy. The migration, archive import and index job exited successfully. Compose and monitoring YAML validation passed. The optional AWS job is gated off. The release test verifies that a failed migration blocks service updates.
 
-### Remaining verification
+### Local measurements
 
-Check the full container stack, worker result, Redis metrics, k6 summary and GitHub Actions run. No paid infrastructure was provisioned. Live TMDB delivery and SMTP delivery require credentials. Grafana configuration was checked statically. No production AWS deployment or user satisfaction study has been performed.
+Compose started the full application. PostgreSQL, Redis, API and web health checks passed. The worker and beat were running. A Celery trending job returned SUCCESS on the no-key path. The smoke test observed one Redis miss and nine hits on ten identical similar-film requests, a 90% hit rate for this repeated key only.
+
+The k6 1.2.3 run used a local Docker network, Python 3.11, PostgreSQL 16 and Redis 7, four virtual users, a quarter-second pause and 25 seconds of traffic. There were four warm-up requests, 380 successful nonempty response checks, 384 total HTTP requests and no HTTP failures. Throughput was 15.25 requests per second. This short read-only workload exercises one warmed similarity key. It does not estimate capacity or authenticated ranking performance.
+
+| Route | p50 ms | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: |
+| All | 16.70 | 28.13 | 30.65 |
+| Movie details | 4.83 | 6.71 | 9.66 |
+| Filter and sort | 26.88 | 30.06 | 33.84 |
+| Search | 18.29 | 20.65 | 22.91 |
+| Similar movies | 1.54 | 3.34 | 5.56 |
+
+### Delivery checks
+
+GitHub Actions initially found a Streamlit AppTest path difference on Linux. The UI test now resolves the entry point from its own absolute path. A follow-up local run passed 17 tests, including a watchlist and programme consistency test across logout and sign-in, plus an empty-vocabulary fallback. Signed-in users also get a mystery screening when enough choices match. Check the [workflow runs](https://github.com/vishalydv3406-rgb/movie-rec/actions/workflows/validate.yml) for current results, including verification of the dashboard in a disposable monitoring stack.
+
+No paid infrastructure was provisioned. Live TMDB delivery and SMTP delivery require credentials. Grafana configuration was checked statically. No production AWS deployment or user satisfaction study has been performed.

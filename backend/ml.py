@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import numpy as np
+from dotenv import load_dotenv
 from scipy.sparse import csr_matrix
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import normalize
@@ -19,6 +20,7 @@ from taste import DISCOVERY, decade
 
 from .db import History, Preference, Rating
 
+load_dotenv()
 MODEL_DIR = Path(os.getenv("MODEL_DIR", ".local/models"))
 INDEX = MODEL_DIR / "content-v1.npz"
 
@@ -33,9 +35,15 @@ def fit(films):
     texts = [f"{f.title} {f.overview} {f.tagline} {' '.join(f.genres)} {f.language}" for f in films]
     if not texts:
         return csr_matrix((0, 0))
-    return TfidfVectorizer(
+    vectorizer = TfidfVectorizer(
         max_features=50000, ngram_range=(1, 2), stop_words="english", sublinear_tf=True, dtype=np.float32
-    ).fit_transform(texts)
+    )
+    try:
+        return vectorizer.fit_transform(texts)
+    except ValueError as error:
+        if "empty vocabulary" not in str(error):
+            raise
+        return csr_matrix((len(texts), 1), dtype=np.float32)
 
 
 def train():

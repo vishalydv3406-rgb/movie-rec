@@ -1,3 +1,4 @@
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import requests
@@ -16,7 +17,7 @@ def test_screens(client, monkeypatch):
 
     monkeypatch.setattr(requests, "request", local)
     signup(client)
-    app = AppTest.from_file("app.py", default_timeout=45).run()
+    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=45).run()
     assert not app.exception
     app.text_input(key="archive_query").set_value("Toy Story").run()
     assert any("Toy Story" in element.value for element in app.markdown)

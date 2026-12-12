@@ -1,6 +1,7 @@
 """Session-scoped API client and private screens. No Streamlit data cache for authenticated requests."""
 
 import os
+from html import escape
 
 import requests
 import streamlit as st
@@ -230,7 +231,33 @@ def dashboard(grid, masthead, go):
     masthead("For " + profile["display_name"], prefs["mode"])
     st.button("Tune recommendations", on_click=go, args=("account",))
     with st.spinner("Selecting your films…"):
-        picks = section("Recommended for you", "recommendations/personalized?limit=8", "member_picks", grid)
+        picks = call("recommendations/personalized?limit=9")
+    if picks and picks["items"]:
+        choices = picks["items"]
+        if len(choices) > 8:
+            hidden = choices[-1]
+            clue = " · ".join(
+                filter(
+                    None,
+                    [
+                        hidden.get("release_date"),
+                        f"{hidden['runtime']} minutes" if hidden.get("runtime") else None,
+                    ],
+                )
+            )
+            st.markdown(
+                f'<section class="mystery"><small>{escape(clue)}</small><h2>Mystery screening</h2>'
+                f"<p>{escape(' · '.join(hidden['why']))}</p></section>",
+                unsafe_allow_html=True,
+            )
+            st.button(
+                "Reveal the film",
+                on_click=go,
+                args=("details",),
+                kwargs={"id": hidden["tmdb_id"], "source": "archive", "from": "personal"},
+            )
+        st.subheader("Recommended for you")
+        grid(choices[:8], "member_picks")
     if picks and not picks["items"]:
         st.info("No matches yet. Try broadening your genres or runtime.")
     ratings = call("ratings?limit=1&liked=true")

@@ -34,3 +34,20 @@ def test_isolation(client):
     assert client.get(api + "users/me", headers=b).json()["preferences"]["genres"] == []
     assert client.get(api + "movies/1").json()["genres"] == ["Comedy"]
     assert client.get(api + "movies/search?query=film&limit=1").json()["more"]
+
+
+def test_movie_night_is_atomic_and_persistent(client):
+    owner = headers(signup(client))
+    prefix = "/api/v1/"
+    body = {"movie_ids": [1, 2, 2], "intermission": 15, "save_to_watchlist": True}
+    assert client.post(prefix + "plans", headers=owner, json=body).status_code == 422
+    assert client.get(prefix + "watchlists/ids", headers=owner).json()["ids"] == []
+    body["movie_ids"] = [1, 2, 3]
+    assert client.post(prefix + "plans", headers=owner, json=body).is_success
+    assert client.post(prefix + "auth/logout", headers=owner).is_success
+    login = client.post(
+        prefix + "auth/login", json={"username": "alice", "password": "example for tests 123!"}
+    )
+    fresh = headers(login.json())
+    assert set(client.get(prefix + "watchlists/ids", headers=fresh).json()["ids"]) == {1, 2, 3}
+    assert client.get(prefix + "plans", headers=fresh).json()["items"][0]["movie_ids"] == [1, 2, 3]

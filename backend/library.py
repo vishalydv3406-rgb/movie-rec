@@ -61,6 +61,7 @@ class Activity(FilmID):
 class Programme(Payload):
     movie_ids: list[Annotated[int, Field(gt=0, le=2147483647)]] = Field(min_length=2, max_length=6)
     intermission: int = Field(ge=0, le=90)
+    save_to_watchlist: bool = False
 
 
 def ensure_movie(db: Session, movie_id: int):
@@ -293,9 +294,15 @@ def save_plan(body: Programme, db: DB, user: Owner) -> dict:
     found = set(db.scalars(select(Movie.id).where(Movie.id.in_(body.movie_ids), Movie.runtime > 0)))
     if len(found) != len(body.movie_ids):
         raise HTTPException(422, "Select distinct films with a runtime")
-    plan = Plan(user_id=user.id, **body.model_dump())
+    plan = Plan(user_id=user.id, movie_ids=body.movie_ids, intermission=body.intermission)
     db.add(plan)
-    db.commit()
+    if body.save_to_watchlist:
+        insert = postgresql_insert if db.bind.dialect.name == "postgresql" else sqlite_insert
+        db.execute(
+            insert(Watchlist.__table__).on_conflict_do_nothing(index_elements=["user_id", "movie_id"]),
+            [{"user_id": user.id, "movie_id": mid, "updated": now()} for mid in body.movie_ids],
+        )
+    commit(db, user)
     return {"id": plan.id, **body.model_dump()}
 
 
