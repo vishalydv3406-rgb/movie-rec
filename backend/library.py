@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, selectinload
 
+from .archive_page import artwork
 from .auth import Payload, current_user
 from .db import Genre, History, Movie, Plan, Preference, Rating, Review, User, Watchlist, now, session
 
@@ -86,10 +87,12 @@ def upsert(db: Session, table, user: User, movie_id: int, **values):
 
 
 def movie_dict(movie: Movie) -> dict:
+    images = artwork(movie.id, movie.poster)
     return dict(
         tmdb_id=movie.id,
         title=movie.title,
-        poster_url=movie.poster,
+        poster_url=images["poster"],
+        backup=images["backup"],
         runtime=movie.runtime,
         vote_average=movie.rating,
         release_date=str(movie.year or ""),

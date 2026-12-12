@@ -1,11 +1,9 @@
 "use strict";
 const panel=el("panel"),studio=el("studio"),detail=el("detail");
-function action(text,fn,src){
+function action(text,fn,item){
   const b=node("button",text);
   b.type="button";b.onclick=fn;
-  if(src?.startsWith("https://")){
-    const img=new Image();img.alt="";img.src=src;img.onerror=()=>img.remove();b.prepend(img);
-  }
+  if(item?.poster){const img=coverImage(item);if(img)b.prepend(img)}
   return b;
 }
 function modal(title){
@@ -158,9 +156,7 @@ async function share(button,list){
 }
 function poster(item){
   const box=el("portrait");box.replaceChildren();
-  if(item.poster?.startsWith("https://")){
-    const img=new Image();img.alt="";img.onerror=()=>img.remove();img.src=item.poster;box.append(img);
-  }
+  const img=coverImage(item);if(img)box.append(img);
   if(item.genres?.length||item.minutes)el("meta").textContent=[item.subtitle,item.rating?"★ "+item.rating+"/10":"",item.genres?.join(" · "),item.language?.toUpperCase(),item.minutes?item.minutes+" min"+(["anime","series"].includes(item.kind)?" / episode":""):""].filter(Boolean).join(" · ");
 }
 function enhanceDetail(item){

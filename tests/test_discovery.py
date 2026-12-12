@@ -4,6 +4,21 @@ from fastapi import HTTPException
 from backend.discovery import Explore, Taste, details, explore, taste
 
 
+def test_artwork_and_cache(client):
+    from backend.archive_page import artwork
+
+    page = client.get("/")
+    assert page.text.count('src="https://images.metahub.space/poster/small/') == 12
+    assert page.text.count('data-backup="https://image.tmdb.org/') == 12
+    assert "<style>" in page.text and 'rel="stylesheet"' not in page.text
+    assert artwork(157336, None)["poster"].endswith("/tt0816692/img")
+    assert artwork(-1, "test.jpg")["poster"].endswith("/w185/test.jpg")
+    results = client.get("/api/v1/discover/films?q=Interstellar")
+    assert results.json()["items"][0]["poster"] == details(157336)["poster"]
+    assert "private" in results.headers["Cache-Control"]
+    assert client.get("/api/v1/users/me").headers["Cache-Control"] == "no-store"
+
+
 def test_prompt():
     result = explore(Explore(query="Mind-bending movies under 2 hours with unexpected endings"))
     assert result["items"] and result["mood"] == "Mind bending"

@@ -92,7 +92,17 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
         elapsed = time.monotonic() - start
         monitor.requests.labels(route, str(response.status_code)).inc()
         monitor.latency.labels(route).observe(elapsed)
-        if path.startswith("/api/v1/"):
+        if request.method == "GET" and response.status_code == 200 and path.startswith("/assets/"):
+            response.headers["Cache-Control"] = "public, max-age=86400, s-maxage=604800"
+        elif request.method == "GET" and response.status_code == 200 and path == "/api/v1/features":
+            response.headers["Cache-Control"] = "public, max-age=60, s-maxage=300, stale-while-revalidate=60"
+        elif (
+            request.method == "GET"
+            and response.status_code == 200
+            and path.startswith(("/api/v1/discover/", "/api/v1/trailer/", "/api/v1/explore/film/"))
+        ):
+            response.headers["Cache-Control"] = "private, max-age=600"
+        elif path.startswith("/api/v1/"):
             response.headers["Cache-Control"] = "no-store"
         elif path == "/" and response.status_code == 200 and request.method == "GET":
             # Search input is reflected in the page. Only share the fixed homepage and public film links.

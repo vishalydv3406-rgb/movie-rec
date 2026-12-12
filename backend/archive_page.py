@@ -15,6 +15,24 @@ from fastapi.responses import HTMLResponse
 router = APIRouter()
 TEMPLATE = Template(Path(__file__).with_name("archive.html").read_text(encoding="utf8"))
 INDEX = Path(__file__).with_name("archive.json.gz")
+ASSETS = INDEX.parent / "assets"
+STYLES = "\n".join((ASSETS / file).read_text(encoding="utf8") for file in ("cinema.css", "rangmanch.css"))
+
+
+@lru_cache(maxsize=1)
+def imdb_ids():
+    with gzip.open(INDEX.with_name("imdb.json.gz")) as stream:
+        return json.load(stream)
+
+
+def artwork(mid, original):
+    imdb = imdb_ids().get(str(mid))
+    backup = original or ""
+    if backup and not backup.startswith("https://"):
+        backup = "https://image.tmdb.org/t/p/w185/" + backup.lstrip("/")
+    if imdb:
+        return dict(poster=f"https://images.metahub.space/poster/small/{imdb}/img", backup=backup)
+    return dict(poster=backup, backup="")
 
 
 class Card(NamedTuple):
@@ -71,19 +89,21 @@ def archive_page(q: str = Query("", max_length=160), similar: int | None = Query
     cards = []
     for i, film in enumerate(matches):
         title = escape(film.title)
-        loading = "eager" if i < 4 else "lazy"
-        priority = "high" if i == 0 else "auto"
+        loading = "eager" if i < 6 else "lazy"
+        priority = "auto" if i < 6 else "low"
+        images = artwork(film.id, film.poster)
         poster = (
             f'<img loading="{loading}" fetchpriority="{priority}" decoding="async" alt="" '
-            f'src="https://image.tmdb.org/t/p/w185/{escape(film.poster)}" '
-            f'srcset="https://image.tmdb.org/t/p/w342/{escape(film.poster)} 2x" onerror="this.remove()">'
-            if film.poster
+            f'src="{escape(images["poster"])}" data-backup="{escape(images["backup"])}" '
+            'onerror="if(this.dataset.backup){this.src=this.dataset.backup;delete this.dataset.backup}else{this.remove()}">'
+            if images["poster"]
             else ""
         )
         cards.append(f"""<a class="film" data-id="{film.id}" data-year="{film.year}" data-rating="{film.rating}" href="/?similar={film.id}">
           <div><em>{title}</em>{poster}</div>
           <strong>{title}</strong><small>{film.year or "—"} · ★ {film.rating:.1f} · Find similar →</small></a>""")
     return TEMPLATE.substitute(
+        styles=STYLES,
         device="true"
         if os.getenv("VERCEL")
         and not (os.getenv("DATABASE_URL", "").startswith("postgres") and os.getenv("JWT_SECRET"))

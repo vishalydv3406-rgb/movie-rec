@@ -11,7 +11,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import Field
 
-from .archive_page import searchable
+from .archive_page import artwork, searchable
 from .auth import Payload
 
 router = APIRouter(prefix="/api/v1/explore", tags=["Rangmanch"])
@@ -145,7 +145,7 @@ def profile_card(f):
         title=f.title,
         subtitle=str(f.year or ""),
         rating=f.rating,
-        poster=f"https://image.tmdb.org/t/p/w342/{f.poster}" if f.poster else "",
+        **artwork(f.id, f.poster),
         minutes=runtime,
         language=lang,
         genres=genres,

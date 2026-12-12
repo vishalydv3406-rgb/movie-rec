@@ -4,6 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from sqlalchemy import inspect, select, text
+from sqlalchemy.exc import ProgrammingError
 
 from .archive_page import searchable
 from .db import Movie
@@ -58,6 +59,19 @@ def populate(conn):
 
 @lru_cache(maxsize=2)
 def initialize(engine):
+    # Normal cold starts need a single check, without migration locks or table enumeration.
+    try:
+        with engine.connect() as conn:
+            if (
+                conn.scalar(
+                    text("SELECT version_num FROM alembic_version WHERE EXISTS (SELECT 1 FROM movies)")
+                )
+                == HEAD
+            ):
+                return True
+    except ProgrammingError as exc:
+        if getattr(exc.orig, "sqlstate", None) != "42P01":
+            raise
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(1825143186)"))
         migrate(conn)

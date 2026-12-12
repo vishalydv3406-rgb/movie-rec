@@ -1,14 +1,11 @@
 """On-demand public searches and private browser library."""
 
-import gzip
-import json
 import os
 import re
 import unicodedata
 from difflib import SequenceMatcher
 from functools import lru_cache
 from heapq import nlargest
-from pathlib import Path
 from typing import Literal
 from urllib.parse import quote, urlparse
 
@@ -21,7 +18,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from starlette.concurrency import run_in_threadpool
 
 from . import auth, cache
-from .archive_page import searchable
+from .archive_page import artwork, imdb_ids, searchable
 from .db import MediaEntry, now
 from .library import DB, Limit, Offset, Owner
 
@@ -191,7 +188,7 @@ def films(
                 title=f.title,
                 subtitle=str(f.year or ""),
                 rating=f.rating,
-                poster=f"https://image.tmdb.org/t/p/w185/{f.poster}" if f.poster else "",
+                **artwork(f.id, f.poster),
             )
             for f in rows[offset : offset + limit]
         ],
@@ -233,12 +230,6 @@ async def discover_external(kind: External, q: str = Query(min_length=1, max_len
             raise HTTPException(502, "Catalog temporarily unavailable") from None
         await run_in_threadpool(cache.write, name, result, 900)
     return {"items": result, "total": len(result)}
-
-
-@lru_cache(maxsize=1)
-def imdb_ids():
-    with gzip.open(Path(__file__).with_name("imdb.json.gz")) as stream:
-        return json.load(stream)
 
 
 @router.get("/trailer/{kind}/{identifier}")

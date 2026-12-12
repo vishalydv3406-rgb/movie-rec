@@ -20,6 +20,10 @@ header{border:none;padding:16px 0;flex-wrap:wrap}
 .rail>* ,nav>*{flex:none;scroll-snap-align:start}
 .rail .film{width:133px}
 #connections:empty{display:none}
+#stage{--scene:url(https://images.metahub.space/background/medium/tt0816692/img)}
+.art:has(img) em{opacity:.7}
+.art:not(:has(img)){background-image:radial-gradient(circle at 80% 0%,#edc37266,transparent 58%),repeating-linear-gradient(135deg,#0002 0 5px,transparent 5px 18px),linear-gradient(140deg,#23544b,#13202d)}
+.art:not(:has(img)) em{text-shadow:0 2px 8px #111;padding:20px}
 .stack{display:grid;gap:12px;margin:12px 0}
 .stack label{display:flex;align-items:center;gap:8px}
 .stack input[type=checkbox]{width:20px;min-height:22px;flex:none}

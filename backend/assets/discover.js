@@ -74,7 +74,7 @@ async function unlockDevice({username,password}){
 async function api(path,body,method=body?"POST":"GET",retry=true){
   const response=await fetch("/api/v1/"+path,{
     method, headers:{"X-Matinee":"browser","Content-Type":"application/json"},
-    body:body?JSON.stringify(body):undefined,cache:"no-store"
+    body:body?JSON.stringify(body):undefined,cache:method==="GET"&&/^(features$|discover\/|trailer\/|explore\/film\/)/.test(path)?"default":"no-store"
   });
   if(response.status===401 && retry && !path.startsWith("browser/") && !path.startsWith("auth/")){
     renewal ??= api("browser/refresh",{}).finally(()=>{renewal=null});
@@ -93,7 +93,7 @@ async function api(path,body,method=body?"POST":"GET",retry=true){
 }
 function film(row){
   return {kind:"films",id:String(row.tmdb_id),title:row.title,subtitle:(row.release_date||"").slice(0,4),
-    poster:row.poster_url||"",rating:row.vote_average};
+    poster:row.poster_url||"",backup:row.backup||"",rating:row.vote_average};
 }
 async function collect(path){
   const all=[];
@@ -104,8 +104,7 @@ async function collect(path){
   }
 }
 async function loadAccount(){
-  const me=await api("users/me");
-  const [ratings,saved,media]=await Promise.all([collect("ratings"),collect("watchlists"),collect("media")]);
+  const [me,ratings,saved,media,synced]=await Promise.all([api("users/me"),collect("ratings"),collect("watchlists"),collect("media"),api("club/progress")]);
   const list=new Map(media.map(m=>[key(m),m]));
   for(const row of ratings){
     const item=film(row);
@@ -115,7 +114,6 @@ async function loadAccount(){
     const item=film(row);
     list.set(key(item),{...item,...list.get(key(item)),saved:true});
   }
-  const synced=features.cloud?await api("club/progress"):null;
   entries=list;
   profile=me.username;
   journal=readJournal();
@@ -174,16 +172,31 @@ function node(tag,value,cls){
   if(cls)n.className=cls;
   return n;
 }
+function coverImage(item,lazy=false){
+  const src=item.poster||"";
+  const urls=[src,item.backup];
+  const imdb=/^tt\d+$/.test(item.id)?item.id:src.match(/\/(tt\d+)\/img/)?.[1];
+  if(imdb)urls.push("https://images.metahub.space/poster/medium/"+imdb+"/img");
+  if(item.kind==="music")urls.push(src.replace("300x300bb","100x100bb"));
+  if(item.kind==="anime")urls.push(src.replace("/medium.","/small."));
+  if(item.kind==="novels"&&/^OL\d+W$/.test(item.id))urls.push("https://covers.openlibrary.org/b/olid/"+item.id+"-M.jpg?default=false");
+  const choices=[...new Set(urls.filter(url=>url?.startsWith("https://")))];
+  if(!choices.length)return null;
+  const img=new Image();
+  img.alt="";img.decoding="async";img.loading=lazy?"lazy":"eager";
+  img.onerror=()=>{
+    if(choices.length){img.src=choices.shift();return}
+    img.remove();
+  };
+  img.src=choices.shift();
+  return img;
+}
 function card(item,i){
   const btn=node("button","","film "+item.kind);
   const cover=node("div","","art");
   cover.append(node("em",item.title));
-  if(item.poster && item.poster.startsWith("https://")){
-    const img=new Image();
-    img.alt=""; img.loading=i<4?"eager":"lazy"; img.decoding="async";
-    img.onerror=()=>img.remove();
-    img.src=item.poster; cover.append(img);
-  }
+  const img=coverImage(item,i>=4);
+  if(img)cover.append(img);
   btn.append(cover,node("strong",item.title),
     node("small",[item.approximate?"Close match":"",(kind==="all" || browsingLibrary)?labels[item.kind]:"",item.subtitle,item.rating?"★ "+Number(item.rating).toFixed(1)+"/10":""].filter(Boolean).join(" · ")),
     node("span","","tag"));
@@ -217,6 +230,27 @@ function showLibrary(){
   el("note").textContent=(vault?"Encrypted device profile. ":profile?"Synced with your account. ":"Stored in this browser. ")+(items.length?"Saved and rated titles across all catalogs.":"Open a title to rate or save it.");
   el("minimum").hidden=el("more").hidden=true;
   draw();
+  const req=sequence;
+  const older=items.filter(i=>i.kind==="films"&&!i.poster?.includes("images.metahub.space"));
+  if(older.length)repairArtwork(req,older);
+}
+async function repairArtwork(req,older){
+  for(let i=0;i<older.length&&req===sequence;i+=500){
+    const group=older.slice(i,i+500);
+    try{
+      const data=await api("explore/taste",{ids:group.map(f=>+f.id)});
+      if(req!==sequence)return;
+      const byId=new Map(data.items.map(f=>[key(f),f]));
+      for(const item of group){
+        const updated=byId.get(key(item));
+        if(!updated)continue;
+        item.poster=updated.poster;item.backup=updated.backup;
+        const img=coverImage(item,true);
+        const cover=el("grid").children[items.indexOf(item)]?.querySelector(".art");
+        if(img&&cover){cover.querySelector("img")?.remove();cover.append(img)}
+      }
+    }catch{return}
+  }
 }
 el("library").onclick=showLibrary;
 
@@ -314,7 +348,7 @@ input.oninput=()=>{
       if(input.value.trim()===q && document.activeElement===input)
         el("suggestions").replaceChildren(...data.items.map(item=>action(item.title+" · "+item.subtitle,()=>{
           input.value=item.title;el("suggestions").replaceChildren();openItem(item);
-        },item.poster)));
+        },item)));
     }catch{/* Suggestions are optional. */}
   },230);
 };
@@ -412,7 +446,7 @@ el("more").onclick=()=>browse(true);
 el("minimum").onchange=()=>browse();
 for(const link of document.querySelectorAll("#grid .film")){
   const item={kind:"films",id:link.dataset.id,title:link.querySelector("strong").textContent,
-    subtitle:Number(link.dataset.year)?link.dataset.year:"",poster:link.querySelector("img")?.src||"",rating:Number(link.dataset.rating)};
+    subtitle:Number(link.dataset.year)?link.dataset.year:"",poster:link.querySelector("img")?.src||"",backup:link.querySelector("img")?.dataset.backup||"",rating:Number(link.dataset.rating)};
   items.push(item);
   link.firstElementChild.className="art";
   link.querySelector("small").textContent=[item.subtitle,"★ "+item.rating+"/10"].filter(Boolean).join(" · ");
