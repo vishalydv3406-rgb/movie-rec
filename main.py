@@ -7,7 +7,7 @@ import pandas as pd
 import httpx
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 
 
@@ -75,7 +75,12 @@ class TMDBMovieDetails(BaseModel):
     release_date: Optional[str] = None
     poster_url: Optional[str] = None
     backdrop_url: Optional[str] = None
-    genres: List[dict] = []
+    genres: List[dict] = Field(default_factory=list)
+    vote_average: Optional[float] = None
+    runtime: Optional[int] = None
+    tagline: Optional[str] = None
+    trailer_url: Optional[str] = None
+    cast: List[dict] = Field(default_factory=list)
 
 
 class TFIDFRecItem(BaseModel):
@@ -148,7 +153,22 @@ async def tmdb_cards_from_results(
 
 
 async def tmdb_movie_details(movie_id: int) -> TMDBMovieDetails:
-    data = await tmdb_get(f"/movie/{movie_id}", {"language": "en-US"})
+    data = await tmdb_get(
+        f"/movie/{movie_id}",
+        {"language": "en-US", "append_to_response": "credits,videos"},
+    )
+    videos = data.get("videos", {}).get("results", [])
+    trailer = next(
+        (
+            video
+            for video in videos
+            if video.get("site") == "YouTube"
+            and video.get("type") == "Trailer"
+            and video.get("key")
+        ),
+        None,
+    )
+    cast = data.get("credits", {}).get("cast", [])[:8]
     return TMDBMovieDetails(
         tmdb_id=int(data["id"]),
         title=data.get("title") or "",
@@ -157,6 +177,14 @@ async def tmdb_movie_details(movie_id: int) -> TMDBMovieDetails:
         poster_url=make_img_url(data.get("poster_path")),
         backdrop_url=make_img_url(data.get("backdrop_path")),
         genres=data.get("genres", []) or [],
+        vote_average=data.get("vote_average"),
+        runtime=data.get("runtime"),
+        tagline=data.get("tagline"),
+        trailer_url=f"https://www.youtube.com/watch?v={trailer['key']}" if trailer else None,
+        cast=[
+            {"name": person.get("name"), "character": person.get("character")}
+            for person in cast
+        ],
     )
 
 
@@ -474,3 +502,4 @@ async def search_bundle(
         tfidf_recommendations=tfidf_items,
         genre_recommendations=genre_recs,
     )
+
