@@ -87,6 +87,10 @@ Copy `.env.example` to an ignored `.env` for local overrides. Compose supplies i
 
 ## API and data model
 
+[Database design and table reference](docs/database.md) · [Full-size ER diagram](docs/database.png) · [Zoomable SVG](docs/database.svg)
+
+![Matinée database schema and entity relationships](docs/database.png)
+
 [Swagger](http://localhost:8000/docs) and [OpenAPI JSON](http://localhost:8000/openapi.json) document request formats. Prefix these routes with `/api/v1`. Send an access token as `Authorization: Bearer <token>`. Rotate the single-use refresh token on renewal. Logout revokes the session. Access tokens last 15 minutes. Session lifetime is 30 days.
 
 | Method | Routes |

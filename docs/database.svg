@@ -1,0 +1,360 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1860" height="1290" viewBox="0 0 1860 1290" role="img" aria-labelledby="title desc"><title id="title">Matinée 2.0 database relationships</title><desc id="desc">Users and movies connect through ratings, reviews, watchlists and history. Each user can have one preferences record. Movie genres link movies and genres.</desc>
+<rect x="0" y="0" width="1860" height="1290" rx="0" fill="#10191f" stroke="none"/>
+<text x="50" y="85" font-size="55" fill="#ffcc78" font-weight="700" font-family="Georgia,serif" text-anchor="start" font-style="italic">Matinée</text>
+<path d="M296 44V94" stroke="#41515a" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<text x="330" y="81" font-size="39" fill="#fbf1dc" font-weight="600" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Database design</text>
+<text x="1810" y="56" font-size="16" fill="#aabbbf" font-weight="600" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" letter-spacing="2">POSTGRESQL   /   ENTITY–RELATIONSHIP DIAGRAM</text>
+<text x="1810" y="89" font-size="21" fill="#fbf1dc" font-weight="500" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >12 tables     ·     14 foreign keys     ·     Matinée 2.0</text>
+<path d="M50 117H1810" stroke="#33424b" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<text x="50" y="158" font-size="16" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" letter-spacing="2">01    ACCOUNT DATA</text>
+<text x="520" y="158" font-size="16" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" letter-spacing="2">02    IDENTITY</text>
+<text x="990" y="158" font-size="16" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" letter-spacing="2">03    VIEWER ACTIVITY</text>
+<text x="1460" y="158" font-size="16" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" letter-spacing="2">04    FILM CATALOG</text>
+<rect x="50" y="185" width="350" height="182" rx="12" fill="#1b2831" stroke="#41515a"/>
+<rect x="51" y="186" width="348" height="47" rx="11" fill="#41362a" stroke="none"/>
+<rect x="51" y="221" width="348" height="12" rx="0" fill="#41362a" stroke="none"/>
+<text x="66" y="217" font-size="22" fill="#ffcc78" font-weight="700" font-family="Consolas,monospace" text-anchor="start" >sessions</text>
+<text x="64" y="258" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK</text>
+<text x="127" y="258" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >id</text>
+<text x="386" y="258" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(36)</text>
+<path d="M64 268h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="289" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >FK</text>
+<text x="127" y="289" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >user_id</text>
+<text x="386" y="289" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M64 299h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="320" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >UQ</text>
+<text x="127" y="320" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >refresh_hash</text>
+<text x="386" y="320" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(64)</text>
+<path d="M64 330h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="351" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="127" y="351" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >expires</text>
+<text x="386" y="351" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<rect x="50" y="399" width="350" height="306" rx="12" fill="#1b2831" stroke="#41515a"/>
+<rect x="51" y="400" width="348" height="47" rx="11" fill="#41362a" stroke="none"/>
+<rect x="51" y="435" width="348" height="12" rx="0" fill="#41362a" stroke="none"/>
+<text x="66" y="431" font-size="22" fill="#ffcc78" font-weight="700" font-family="Consolas,monospace" text-anchor="start" >preferences</text>
+<text x="64" y="472" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="127" y="472" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >user_id</text>
+<text x="386" y="472" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M64 482h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="503" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="127" y="503" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >genres</text>
+<text x="386" y="503" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >json</text>
+<path d="M64 513h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="534" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="127" y="534" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >max_minutes</text>
+<text x="386" y="534" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer ?</text>
+<path d="M64 544h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="565" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="127" y="565" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >min_rating</text>
+<text x="386" y="565" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >float</text>
+<path d="M64 575h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="596" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="127" y="596" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >start_year</text>
+<text x="386" y="596" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer ?</text>
+<path d="M64 606h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="627" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="127" y="627" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >end_year</text>
+<text x="386" y="627" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer ?</text>
+<path d="M64 637h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="658" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="127" y="658" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >mode</text>
+<text x="386" y="658" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(24)</text>
+<path d="M64 668h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="689" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="127" y="689" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >contribute</text>
+<text x="386" y="689" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >boolean</text>
+<rect x="50" y="737" width="350" height="213" rx="12" fill="#1b2831" stroke="#41515a"/>
+<rect x="51" y="738" width="348" height="47" rx="11" fill="#41362a" stroke="none"/>
+<rect x="51" y="773" width="348" height="12" rx="0" fill="#41362a" stroke="none"/>
+<text x="66" y="769" font-size="22" fill="#ffcc78" font-weight="700" font-family="Consolas,monospace" text-anchor="start" >plans</text>
+<text x="64" y="810" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK</text>
+<text x="127" y="810" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >id</text>
+<text x="386" y="810" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M64 820h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="841" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >FK</text>
+<text x="127" y="841" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >user_id</text>
+<text x="386" y="841" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M64 851h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="872" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="127" y="872" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >movie_ids</text>
+<text x="386" y="872" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >json</text>
+<path d="M64 882h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="903" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="127" y="903" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >intermission</text>
+<text x="386" y="903" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M64 913h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="934" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="127" y="934" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >created</text>
+<text x="386" y="934" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<rect x="50" y="982" width="350" height="182" rx="12" fill="#1b2831" stroke="#41515a"/>
+<rect x="51" y="983" width="348" height="47" rx="11" fill="#41362a" stroke="none"/>
+<rect x="51" y="1018" width="348" height="12" rx="0" fill="#41362a" stroke="none"/>
+<text x="66" y="1014" font-size="22" fill="#ffcc78" font-weight="700" font-family="Consolas,monospace" text-anchor="start" >recommendation_logs</text>
+<text x="64" y="1055" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK</text>
+<text x="127" y="1055" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >id</text>
+<text x="386" y="1055" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M64 1065h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="1086" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >FK</text>
+<text x="127" y="1086" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >user_id</text>
+<text x="386" y="1086" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M64 1096h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="1117" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="127" y="1117" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >movie_ids</text>
+<text x="386" y="1117" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >json</text>
+<path d="M64 1127h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="64" y="1148" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="127" y="1148" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >created</text>
+<text x="386" y="1148" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<rect x="520" y="492" width="350" height="244" rx="12" fill="#1b2831" stroke="#41515a"/>
+<rect x="521" y="493" width="348" height="47" rx="11" fill="#41362a" stroke="none"/>
+<rect x="521" y="528" width="348" height="12" rx="0" fill="#41362a" stroke="none"/>
+<text x="536" y="524" font-size="22" fill="#ffcc78" font-weight="700" font-family="Consolas,monospace" text-anchor="start" >users</text>
+<text x="534" y="565" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK</text>
+<text x="597" y="565" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >id</text>
+<text x="856" y="565" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M534 575h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="534" y="596" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >UQ</text>
+<text x="597" y="596" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >username</text>
+<text x="856" y="596" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(40)</text>
+<path d="M534 606h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="534" y="627" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="597" y="627" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >display_name</text>
+<text x="856" y="627" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(80)</text>
+<path d="M534 637h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="534" y="658" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="597" y="658" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >password_hash</text>
+<text x="856" y="658" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(256)</text>
+<path d="M534 668h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="534" y="689" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="597" y="689" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >admin</text>
+<text x="856" y="689" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >boolean</text>
+<path d="M534 699h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="534" y="720" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="597" y="720" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >revision</text>
+<text x="856" y="720" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<rect x="990" y="185" width="350" height="244" rx="12" fill="#1b2831" stroke="#41515a"/>
+<rect x="991" y="186" width="348" height="47" rx="11" fill="#193e39" stroke="none"/>
+<rect x="991" y="221" width="348" height="12" rx="0" fill="#193e39" stroke="none"/>
+<text x="1006" y="217" font-size="22" fill="#83d8bd" font-weight="700" font-family="Consolas,monospace" text-anchor="start" >ratings</text>
+<text x="1004" y="258" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="1067" y="258" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >user_id</text>
+<text x="1326" y="258" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M1004 268h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="289" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="1067" y="289" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >movie_id</text>
+<text x="1326" y="289" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M1004 299h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="320" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1067" y="320" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >score</text>
+<text x="1326" y="320" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer ?</text>
+<path d="M1004 330h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="351" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1067" y="351" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >reaction</text>
+<text x="1326" y="351" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(8) ?</text>
+<path d="M1004 361h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="382" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1067" y="382" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >favourite</text>
+<text x="1326" y="382" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >boolean</text>
+<path d="M1004 392h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="413" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1067" y="413" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >updated</text>
+<text x="1326" y="413" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<rect x="990" y="479" width="350" height="182" rx="12" fill="#1b2831" stroke="#41515a"/>
+<rect x="991" y="480" width="348" height="47" rx="11" fill="#193e39" stroke="none"/>
+<rect x="991" y="515" width="348" height="12" rx="0" fill="#193e39" stroke="none"/>
+<text x="1006" y="511" font-size="22" fill="#83d8bd" font-weight="700" font-family="Consolas,monospace" text-anchor="start" >reviews</text>
+<text x="1004" y="552" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="1067" y="552" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >user_id</text>
+<text x="1326" y="552" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M1004 562h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="583" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="1067" y="583" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >movie_id</text>
+<text x="1326" y="583" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M1004 593h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="614" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1067" y="614" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >body</text>
+<text x="1326" y="614" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >text</text>
+<path d="M1004 624h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="645" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1067" y="645" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >updated</text>
+<text x="1326" y="645" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<rect x="990" y="711" width="350" height="151" rx="12" fill="#1b2831" stroke="#41515a"/>
+<rect x="991" y="712" width="348" height="47" rx="11" fill="#193e39" stroke="none"/>
+<rect x="991" y="747" width="348" height="12" rx="0" fill="#193e39" stroke="none"/>
+<text x="1006" y="743" font-size="22" fill="#83d8bd" font-weight="700" font-family="Consolas,monospace" text-anchor="start" >watchlists</text>
+<text x="1004" y="784" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="1067" y="784" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >user_id</text>
+<text x="1326" y="784" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M1004 794h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="815" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="1067" y="815" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >movie_id</text>
+<text x="1326" y="815" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M1004 825h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="846" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1067" y="846" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >updated</text>
+<text x="1326" y="846" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<rect x="990" y="912" width="350" height="213" rx="12" fill="#1b2831" stroke="#41515a"/>
+<rect x="991" y="913" width="348" height="47" rx="11" fill="#193e39" stroke="none"/>
+<rect x="991" y="948" width="348" height="12" rx="0" fill="#193e39" stroke="none"/>
+<text x="1006" y="944" font-size="22" fill="#83d8bd" font-weight="700" font-family="Consolas,monospace" text-anchor="start" >history</text>
+<text x="1004" y="985" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="1067" y="985" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >user_id</text>
+<text x="1326" y="985" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M1004 995h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="1016" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="1067" y="1016" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >movie_id</text>
+<text x="1326" y="1016" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M1004 1026h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="1047" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1067" y="1047" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >watched_at</text>
+<text x="1326" y="1047" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer ?</text>
+<path d="M1004 1057h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="1078" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1067" y="1078" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >viewed_at</text>
+<text x="1326" y="1078" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer ?</text>
+<path d="M1004 1088h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1004" y="1109" font-size="14" fill="#83d8bd" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1067" y="1109" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >updated</text>
+<text x="1326" y="1109" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<rect x="1460" y="300" width="350" height="368" rx="12" fill="#1b2831" stroke="#41515a"/>
+<rect x="1461" y="301" width="348" height="47" rx="11" fill="#253756" stroke="none"/>
+<rect x="1461" y="336" width="348" height="12" rx="0" fill="#253756" stroke="none"/>
+<text x="1476" y="332" font-size="22" fill="#9fbcff" font-weight="700" font-family="Consolas,monospace" text-anchor="start" >movies</text>
+<text x="1474" y="373" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK</text>
+<text x="1537" y="373" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >id</text>
+<text x="1796" y="373" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M1474 383h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1474" y="404" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1537" y="404" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >title</text>
+<text x="1796" y="404" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >text</text>
+<path d="M1474 414h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1474" y="435" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1537" y="435" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >year</text>
+<text x="1796" y="435" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer ?</text>
+<path d="M1474 445h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1474" y="466" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1537" y="466" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >runtime</text>
+<text x="1796" y="466" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer ?</text>
+<path d="M1474 476h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1474" y="497" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1537" y="497" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >overview</text>
+<text x="1796" y="497" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >text ?</text>
+<path d="M1474 507h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1474" y="528" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1537" y="528" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >poster</text>
+<text x="1796" y="528" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >text ?</text>
+<path d="M1474 538h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1474" y="559" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1537" y="559" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >language</text>
+<text x="1796" y="559" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(16) ?</text>
+<path d="M1474 569h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1474" y="590" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1537" y="590" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >rating</text>
+<text x="1796" y="590" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >float ?</text>
+<path d="M1474 600h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1474" y="621" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1537" y="621" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >votes</text>
+<text x="1796" y="621" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer ?</text>
+<path d="M1474 631h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1474" y="652" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="1537" y="652" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >collection</text>
+<text x="1796" y="652" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer ?</text>
+<rect x="1460" y="799" width="350" height="120" rx="12" fill="#1b2831" stroke="#41515a"/>
+<rect x="1461" y="800" width="348" height="47" rx="11" fill="#253756" stroke="none"/>
+<rect x="1461" y="835" width="348" height="12" rx="0" fill="#253756" stroke="none"/>
+<text x="1476" y="831" font-size="22" fill="#9fbcff" font-weight="700" font-family="Consolas,monospace" text-anchor="start" >movie_genres</text>
+<text x="1474" y="872" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="1537" y="872" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >movie_id</text>
+<text x="1796" y="872" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M1474 882h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1474" y="903" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="1537" y="903" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >genre_id</text>
+<text x="1796" y="903" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<rect x="1460" y="1010" width="350" height="120" rx="12" fill="#1b2831" stroke="#41515a"/>
+<rect x="1461" y="1011" width="348" height="47" rx="11" fill="#253756" stroke="none"/>
+<rect x="1461" y="1046" width="348" height="12" rx="0" fill="#253756" stroke="none"/>
+<text x="1476" y="1042" font-size="22" fill="#9fbcff" font-weight="700" font-family="Consolas,monospace" text-anchor="start" >genres</text>
+<text x="1474" y="1083" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK</text>
+<text x="1537" y="1083" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >id</text>
+<text x="1796" y="1083" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M1474 1093h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="1474" y="1114" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >UQ</text>
+<text x="1537" y="1114" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >name</text>
+<text x="1796" y="1114" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(100)</text>
+<path d="M520 526H483V253H400" stroke="#ffcc78" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="520" cy="526" r="5" fill="#ffcc78"/>
+<text x="506" y="517" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >1</text>
+<text x="425" y="244" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >0..N</text>
+<path d="M520 588H457V467H400" stroke="#ffcc78" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="520" cy="588" r="5" fill="#ffcc78"/>
+<text x="506" y="579" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >1</text>
+<text x="425" y="458" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >0..1</text>
+<path d="M520 640H457V836H400" stroke="#ffcc78" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="520" cy="640" r="5" fill="#ffcc78"/>
+<text x="506" y="631" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >1</text>
+<text x="425" y="827" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >0..N</text>
+<path d="M520 701H483V1081H400" stroke="#ffcc78" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="520" cy="701" r="5" fill="#ffcc78"/>
+<text x="506" y="692" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >1</text>
+<text x="425" y="1072" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >0..N</text>
+<path d="M870 526H907V253H990" stroke="#ffcc78" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="870" cy="526" r="5" fill="#ffcc78"/>
+<text x="884" y="517" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >1</text>
+<text x="965" y="244" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >0..N</text>
+<path d="M1460 352H1423V284H1340" stroke="#9fbcff" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="1460" cy="352" r="5" fill="#9fbcff"/>
+<text x="1446" y="343" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >1</text>
+<text x="1365" y="275" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >0..N</text>
+<path d="M870 588H933V547H990" stroke="#ffcc78" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="870" cy="588" r="5" fill="#ffcc78"/>
+<text x="884" y="579" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >1</text>
+<text x="965" y="538" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >0..N</text>
+<path d="M1460 435H1397V578H1340" stroke="#9fbcff" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="1460" cy="435" r="5" fill="#9fbcff"/>
+<text x="1446" y="426" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >1</text>
+<text x="1365" y="569" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >0..N</text>
+<path d="M870 640H929V779H990" stroke="#ffcc78" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="870" cy="640" r="5" fill="#ffcc78"/>
+<text x="884" y="631" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >1</text>
+<text x="965" y="770" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >0..N</text>
+<path d="M1460 531H1401V810H1340" stroke="#9fbcff" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="1460" cy="531" r="5" fill="#9fbcff"/>
+<text x="1446" y="522" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >1</text>
+<text x="1365" y="801" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >0..N</text>
+<path d="M870 701H903V980H990" stroke="#ffcc78" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="870" cy="701" r="5" fill="#ffcc78"/>
+<text x="884" y="692" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >1</text>
+<text x="965" y="971" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >0..N</text>
+<path d="M1460 628H1427V1011H1340" stroke="#9fbcff" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="1460" cy="628" r="5" fill="#9fbcff"/>
+<text x="1446" y="619" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >1</text>
+<text x="1365" y="1002" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >0..N</text>
+<path d="M1635 668V799" stroke="#9fbcff" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="1635" cy="668" r="5" fill="#9fbcff"/>
+<text x="1647" y="693" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >1</text>
+<text x="1647" y="784" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >0..N</text>
+<path d="M1635 1010V919" stroke="#9fbcff" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="1635" cy="1010" r="5" fill="#9fbcff"/>
+<text x="1647" y="995" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >1</text>
+<text x="1647" y="944" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >0..N</text>
+<text x="520" y="854" font-size="15" fill="#aabbbf" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" letter-spacing="2">READING THE DIAGRAM</text>
+<text x="520" y="900" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >1</text>
+<text x="605" y="900" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Exactly one</text>
+<text x="520" y="940" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >0..1</text>
+<text x="605" y="940" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Zero or one</text>
+<text x="520" y="980" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >0..N</text>
+<text x="605" y="980" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Zero or more</text>
+<text x="520" y="1020" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="605" y="1020" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Primary and foreign key</text>
+<path d="M50 1195H1810" stroke="#33424b" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<text x="50" y="1245" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK</text>
+<text x="94" y="1245" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Primary key</text>
+<text x="250" y="1245" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >FK</text>
+<text x="294" y="1245" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Foreign key</text>
+<text x="450" y="1245" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >UQ</text>
+<text x="494" y="1245" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Unique</text>
+<text x="620" y="1245" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >?</text>
+<text x="664" y="1245" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Nullable</text>
+<text x="1810" y="1245" font-size="18" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >Lines show foreign keys only. JSON arrays have no foreign key constraint.</text>
+</svg>
