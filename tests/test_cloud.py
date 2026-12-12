@@ -61,6 +61,17 @@ def test_google(client, monkeypatch):
     assert client.get("/api/v1/users/me", headers={"X-Matinee": "browser"}).json()["display_name"] == "Viewer"
 
 
+def test_opaque_session(client):
+    client.app.state.secret = None
+    first = signup(client)
+    assert client.get("/api/v1/users/me", headers=headers(first)).is_success
+    second = client.post("/api/v1/auth/refresh", json={"refresh_token": first["refresh_token"]}).json()
+    assert client.get("/api/v1/users/me", headers=headers(first)).status_code == 401
+    assert client.get("/api/v1/users/me", headers=headers(second)).is_success
+    assert client.post("/api/v1/auth/logout", headers=headers(second)).is_success
+    assert client.get("/api/v1/users/me", headers=headers(second)).status_code == 401
+
+
 def test_club(client):
     a, b = headers(signup(client)), headers(signup(client, "bob"))
     path = "/api/v1/club"

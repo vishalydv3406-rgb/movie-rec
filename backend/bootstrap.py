@@ -9,7 +9,7 @@ from .archive_page import searchable
 from .db import Movie
 from .discovery import facets, profile_card
 
-HEAD = "c77c3b55155b"
+HEAD = "e50df34d143e"
 
 
 def migrate(conn):
@@ -23,7 +23,7 @@ def migrate(conn):
         version = conn.scalar(text("SELECT version_num FROM alembic_version"))
         if version == HEAD:
             return
-        if version not in {"862ccac105d3", "961d3287a46f"}:
+        if version not in {"862ccac105d3", "961d3287a46f", "c77c3b55155b"}:
             raise ValueError("Unrecognized version")
     config = Config()
     config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "migrations"))

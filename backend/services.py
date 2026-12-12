@@ -62,7 +62,7 @@ def features(request: Request):
             ready = initialize(engine) if production and postgres else schema(engine)
         except Exception as exc:
             logging.getLogger("matinee").warning("Account setup unavailable (%s)", type(exc).__name__)
-    cloud = ready and (not os.getenv("VERCEL") or len(os.getenv("JWT_SECRET", "")) >= 32)
+    cloud = ready and (not os.getenv("VERCEL") or bool(request.app.state.secret) or production)
     return dict(
         cloud=cloud,
         database=ready,

@@ -16,6 +16,8 @@ A film archive, personal recommendation engine and movie-night planner built on 
 
 ### Vercel accounts
 
+Production Vercel deployments without a signing key use random server-backed access tokens, storing only hashes in PostgreSQL. Adding a signing key switches new access tokens to JWT. Both modes use revocable sessions with rotating refresh tokens.
+
 Use a dedicated PostgreSQL DATABASE_URL and a stable random JWT_SECRET of at least 32 characters. The production feature check applies Alembic migrations on an empty or recognized schema under a transaction lock. It loads basic archive metadata and genres when the movie table is empty. Other environments use the manual migration and import commands below. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET for web OAuth and register the production HTTPS origin followed by `/api/v1/google/callback`. PUBLIC_ORIGIN overrides Vercel’s project production URL. Google accounts are separate from password and device profiles. Check `/api/v1/features` after deployment.
 - Install the web app from a supporting browser. Offline mode supplies a reconnect screen. Searches and accounts need a connection.
 

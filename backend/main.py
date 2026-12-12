@@ -42,9 +42,10 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
     load_dotenv()
     app = FastAPI(title="Vishal Rangmanch", version="3.0")
     secret = secret or os.getenv("JWT_SECRET")
-    if not secret and os.getenv("APP_ENV") != "production":
+    server_sessions = bool(os.getenv("VERCEL") and database_url().startswith("postgres") and not secret)
+    if not server_sessions and not secret and os.getenv("APP_ENV") != "production":
         secret = secrets.token_urlsafe(48)
-    if not secret or len(secret) < 32:
+    if not server_sessions and (not secret or len(secret) < 32):
         raise RuntimeError("Configure JWT_SECRET with at least 32 random characters")
     app.state.secret = secret
     app.state.engine = make_engine(url or database_url())

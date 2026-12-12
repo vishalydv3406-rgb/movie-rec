@@ -60,6 +60,12 @@ def denied():
 
 def issue(request: Request, login: Login, raw: str) -> Tokens:
     stamp = now()
+    if not request.app.state.secret:
+        access = secrets.token_urlsafe(48)
+        login.access_hash = digest(access)
+        login.access_expires = stamp + 900
+        return Tokens(access_token=access, refresh_token=raw)
+    login.access_hash = login.access_expires = None
     claims = {
         "sub": str(login.user_id),
         "sid": login.id,
@@ -83,6 +89,21 @@ def current_user(
         auth = HTTPAuthorizationCredentials(scheme="Bearer", credentials=request.cookies["matinee_access"])
     if not auth:
         raise denied()
+    if not request.app.state.secret:
+        stamp = now()
+        row = db.execute(
+            select(User, Login.id)
+            .join(Login)
+            .where(
+                Login.access_hash == digest(auth.credentials),
+                Login.access_expires > stamp,
+                Login.expires > stamp,
+            )
+        ).first()
+        if not row:
+            raise denied()
+        request.state.sid = row[1]
+        return row[0]
     try:
         claims = jwt.decode(
             auth.credentials,
@@ -144,8 +165,9 @@ def create_session(user: User, request: Request, db: Session) -> Tokens:
     raw = secrets.token_urlsafe(48)
     row = Login(user_id=user.id, id=str(uuid4()), refresh_hash=digest(raw), expires=now() + 30 * 86400)
     db.add(row)
+    tokens = issue(request, row, raw)
     db.commit()
-    return issue(request, row, raw)
+    return tokens
 
 
 @router.post("/refresh")
@@ -159,8 +181,9 @@ def rotate(data: Refresh, request: Request, db: Session = Depends(session)) -> T
     )
     if not row:
         raise denied()
+    tokens = issue(request, row, new_token)
     db.commit()
-    return issue(request, row, new_token)
+    return tokens
 
 
 @router.post("/logout")

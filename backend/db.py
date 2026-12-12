@@ -42,6 +42,8 @@ class Login(Base):
     id = Column(String(36), primary_key=True)
     user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
     refresh_hash = Column(String(64), unique=True, nullable=False)
+    access_hash = Column(String(64), unique=True, index=True)
+    access_expires = Column(Integer)
     expires = Column(Integer, index=True, nullable=False)
 
 
