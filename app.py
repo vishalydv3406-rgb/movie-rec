@@ -1,10 +1,11 @@
+import os
 import requests
 import streamlit as st
 
 # =============================
 # CONFIG
 # =============================
-API_BASE = "https://movie-rec-466x.onrender.com" or "http://127.0.0.1:8000"
+API_BASE = os.getenv("MOVIE_API_URL", "https://movie-rec-466x.onrender.com").rstrip("/")
 TMDB_IMG = "https://image.tmdb.org/t/p/w500"
 
 st.set_page_config(page_title="Movie Recommender", page_icon="🎬", layout="wide")
@@ -19,6 +20,7 @@ st.markdown(
 .small-muted { color:#6b7280; font-size: 0.92rem; }
 .movie-title { font-size: 0.9rem; line-height: 1.15rem; height: 2.3rem; overflow: hidden; }
 .card { border: 1px solid rgba(0,0,0,0.08); border-radius: 16px; padding: 14px; background: rgba(255,255,255,0.7); }
+.stButton button { width: 100%; }
 </style>
 """,
     unsafe_allow_html=True,
@@ -31,6 +33,8 @@ if "view" not in st.session_state:
     st.session_state.view = "home"  # home | details
 if "selected_tmdb_id" not in st.session_state:
     st.session_state.selected_tmdb_id = None
+if "watchlist" not in st.session_state:
+    st.session_state.watchlist = {}
 
 qp_view = st.query_params.get("view")
 qp_id = st.query_params.get("id")
@@ -58,6 +62,14 @@ def goto_details(tmdb_id: int):
     st.query_params["view"] = "details"
     st.query_params["id"] = str(int(tmdb_id))
     st.rerun()
+
+
+def toggle_watchlist(movie: dict):
+    movie_id = int(movie["tmdb_id"])
+    if movie_id in st.session_state.watchlist:
+        del st.session_state.watchlist[movie_id]
+    else:
+        st.session_state.watchlist[movie_id] = movie
 
 
 # =============================
@@ -92,6 +104,7 @@ def poster_grid(cards, cols=6, key_prefix="grid"):
             tmdb_id = m.get("tmdb_id")
             title = m.get("title", "Untitled")
             poster = m.get("poster_url")
+            saved = tmdb_id in st.session_state.watchlist if tmdb_id else False
 
             with colset[c]:
                 if poster:
@@ -103,9 +116,19 @@ def poster_grid(cards, cols=6, key_prefix="grid"):
                     if tmdb_id:
                         goto_details(tmdb_id)
 
-                st.markdown(
-                    f"<div class='movie-title'>{title}</div>", unsafe_allow_html=True
-                )
+                if tmdb_id and st.button(
+                    "♥ Saved" if saved else "♡ Watchlist",
+                    key=f"{key_prefix}_save_{r}_{c}_{idx}_{tmdb_id}",
+                ):
+                    toggle_watchlist(m)
+                    st.rerun()
+
+                st.markdown(f"**{title}**")
+                year = (m.get("release_date") or "")[:4]
+                rating = m.get("vote_average")
+                metadata = " · ".join(part for part in [year, f"★ {rating:.1f}" if isinstance(rating, (int, float)) and rating > 0 else ""] if part)
+                if metadata:
+                    st.caption(metadata)
 
 
 def to_cards_from_tfidf_items(tfidf_items):
@@ -214,6 +237,7 @@ with st.sidebar:
         index=0,
     )
     grid_cols = st.slider("Grid columns", 4, 8, 6)
+    show_watchlist = st.checkbox("Show my watchlist", value=False)
 
 # =============================
 # HEADER
@@ -236,6 +260,11 @@ if st.session_state.view == "home":
     st.divider()
 
     # SEARCH MODE (Autocomplete + word-match results)
+    if show_watchlist:
+        st.markdown("### ♡ My Watchlist")
+        poster_grid(list(st.session_state.watchlist.values()), cols=grid_cols, key_prefix="watchlist")
+        st.stop()
+
     if typed.strip():
         if len(typed.strip()) < 2:
             st.caption("Type at least 2 characters for suggestions.")
@@ -317,14 +346,22 @@ elif st.session_state.view == "details":
     with right:
         st.markdown("<div class='card'>", unsafe_allow_html=True)
         st.markdown(f"## {data.get('title','')}")
+        if data.get("tagline"):
+            st.caption(data["tagline"])
         release = data.get("release_date") or "-"
         genres = ", ".join([g["name"] for g in data.get("genres", [])]) or "-"
-        st.markdown(
-            f"<div class='small-muted'>Release: {release}</div>", unsafe_allow_html=True
-        )
+        metric_cols = st.columns(3)
+        metric_cols[0].metric("Rating", f"★ {data['vote_average']:.1f}" if data.get("vote_average") else "—")
+        metric_cols[1].metric("Runtime", f"{data['runtime']} min" if data.get("runtime") else "—")
+        metric_cols[2].metric("Release", release[:4] if release != "-" else "—")
         st.markdown(
             f"<div class='small-muted'>Genres: {genres}</div>", unsafe_allow_html=True
         )
+        movie_card = {"tmdb_id": data["tmdb_id"], "title": data["title"], "poster_url": data.get("poster_url"), "release_date": release, "vote_average": data.get("vote_average")}
+        is_saved = data["tmdb_id"] in st.session_state.watchlist
+        if st.button("♥ Remove from watchlist" if is_saved else "♡ Add to watchlist", key=f"details_watchlist_{tmdb_id}"):
+            toggle_watchlist(movie_card)
+            st.rerun()
         st.markdown("---")
         st.markdown("### Overview")
         st.write(data.get("overview") or "No overview available.")
@@ -333,6 +370,12 @@ elif st.session_state.view == "details":
     if data.get("backdrop_url"):
         st.markdown("#### Backdrop")
         st.image(data["backdrop_url"], use_column_width=True)
+
+    if data.get("trailer_url"):
+        st.link_button("▶ Watch trailer", data["trailer_url"])
+    if data.get("cast"):
+        st.markdown("#### Cast")
+        st.write(" · ".join(person["name"] for person in data["cast"] if person.get("name")))
 
     st.divider()
     st.markdown("### ✅ Recommendations")
@@ -372,3 +415,4 @@ elif st.session_state.view == "details":
                 st.warning("No recommendations available right now.")
     else:
         st.warning("No title available to compute recommendations.")
+
