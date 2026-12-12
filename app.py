@@ -1,418 +1,340 @@
+"""Matinée film archive, double-feature planner and live TMDB listings."""
 import os
+import re
+from datetime import date
+from html import escape
+from pathlib import Path
+from zlib import crc32
+
 import requests
 import streamlit as st
 
-# =============================
-# CONFIG
-# =============================
+from catalog import SORTS, discover, load_catalog, pairings
+
 API_BASE = os.getenv("MOVIE_API_URL", "https://movie-rec-466x.onrender.com").rstrip("/")
 TMDB_IMG = "https://image.tmdb.org/t/p/w500"
+st.set_page_config(page_title="Matinée · Film archive", page_icon="🎞️", layout="wide")
+st.markdown(f"<style>{Path(__file__).with_name('programme.css').read_text(encoding='utf-8')}</style>",
+            unsafe_allow_html=True)
 
-st.set_page_config(page_title="Movie Recommender", page_icon="🎬", layout="wide")
 
-# =============================
-# STYLES (minimal modern)
-# =============================
-st.markdown(
-    """
-<style>
-.block-container { padding-top: 1rem; padding-bottom: 2rem; max-width: 1400px; }
-.small-muted { color:#6b7280; font-size: 0.92rem; }
-.movie-title { font-size: 0.9rem; line-height: 1.15rem; height: 2.3rem; overflow: hidden; }
-.card { border: 1px solid rgba(0,0,0,0.08); border-radius: 16px; padding: 14px; background: rgba(255,255,255,0.7); }
-.stButton button { width: 100%; }
-</style>
-""",
-    unsafe_allow_html=True,
-)
+@st.cache_resource
+def archive():
+    return load_catalog()
 
-# =============================
-# STATE + ROUTING (single-file pages)
-# =============================
-if "view" not in st.session_state:
-    st.session_state.view = "home"  # home | details
-if "selected_tmdb_id" not in st.session_state:
-    st.session_state.selected_tmdb_id = None
-if "watchlist" not in st.session_state:
-    st.session_state.watchlist = {}
 
-qp_view = st.query_params.get("view")
-qp_id = st.query_params.get("id")
-if qp_view in ("home", "details"):
-    st.session_state.view = qp_view
-if qp_id:
+@st.cache_data(ttl=300, show_spinner=False)
+def api_request(base, path, params):
+    response = requests.get(base + path, params=params, timeout=(4, 20))
+    response.raise_for_status()
+    return response.json()
+
+
+def live_data(path, **params):
     try:
-        st.session_state.selected_tmdb_id = int(qp_id)
-        st.session_state.view = "details"
-    except:
-        pass
+        return api_request(API_BASE, path, params)
+    except (requests.RequestException, ValueError):
+        st.warning("The live movie service is unavailable. You can still browse and plan in the film archive.")
+        return None
 
 
-def goto_home():
-    st.session_state.view = "home"
-    st.query_params["view"] = "home"
-    if "id" in st.query_params:
-        del st.query_params["id"]
-    st.rerun()
+films = archive()
+saved = st.session_state.setdefault("watchlist", {})
+views = {"archive": "Film archive", "planner": "Double features", "watchlist": "Watchlist", "live": "Live listings"}
 
 
-def goto_details(tmdb_id: int):
-    st.session_state.view = "details"
-    st.session_state.selected_tmdb_id = int(tmdb_id)
-    st.query_params["view"] = "details"
-    st.query_params["id"] = str(int(tmdb_id))
-    st.rerun()
+def go(view, **params):
+    st.query_params.from_dict({"view": view, **params})
 
 
-def toggle_watchlist(movie: dict):
-    movie_id = int(movie["tmdb_id"])
-    if movie_id in st.session_state.watchlist:
-        del st.session_state.watchlist[movie_id]
-    else:
-        st.session_state.watchlist[movie_id] = movie
+def masthead(title, note):
+    st.markdown(f'<header class="masthead"><strong>{escape(title)}</strong><small>{escape(note)}</small></header>',
+                unsafe_allow_html=True)
 
 
-# =============================
-# API HELPERS
-# =============================
-@st.cache_data(ttl=30)  # short cache for autocomplete
-def api_get_json(path: str, params: dict | None = None):
-    try:
-        r = requests.get(f"{API_BASE}{path}", params=params, timeout=25)
-        if r.status_code >= 400:
-            return None, f"HTTP {r.status_code}: {r.text[:300]}"
-        return r.json(), None
-    except Exception as e:
-        return None, f"Request failed: {e}"
+def poster(title, url):
+    layer = ""
+    if url and re.fullmatch(r"https://image\.tmdb\.org/t/p/(?:w\d+|original)/[\w.-]+", url):
+        layer = f'<i style="background-image:url({url})"></i>'
+    cover = crc32(title.encode("utf-8")) % 4
+    return f'<div class="poster cover-{cover}" aria-hidden="true"><span>{escape(title)}</span>{layer}</div>'
 
 
-def poster_grid(cards, cols=6, key_prefix="grid"):
-    if not cards:
-        st.info("No movies to show.")
+def metadata(card):
+    parts = []
+    year = (card.get("release_date") or "")[:4]
+    if year:
+        parts.append(year)
+    if card.get("runtime"):
+        parts.append(f"{card['runtime']} min")
+    if card.get("vote_average"):
+        parts.append(f"★ {card['vote_average']:.1f}")
+    return " · ".join(parts)
+
+
+def open_card(card):
+    current = st.query_params.get("view", "archive")
+    origin = current if current in views else st.query_params.get("from", "archive")
+    go("details", id=card["tmdb_id"], source=card.get("source", "live"), **{"from": origin})
+
+
+def save_button(card, key):
+    movie_id = card["tmdb_id"]
+    label = "Remove saved film" if movie_id in saved else "＋ Watchlist"
+    if st.button(label, key=key, use_container_width=True):
+        if movie_id in saved:
+            del saved[movie_id]
+        else:
+            saved[movie_id] = card
+        st.rerun()
+
+
+def grid(cards, key):
+    columns = st.session_state.get("grid_columns", 4)
+    for offset in range(0, len(cards), columns):
+        for column, card in zip(st.columns(columns), cards[offset:offset + columns]):
+            movie_id = card["tmdb_id"]
+            with column:
+                title = escape(card["title"])
+                art = poster(card["title"], card.get("poster_url"))
+                st.markdown(f'<article class="film-card">{art}<h3>{title}</h3>'
+                            f'<small>{escape(metadata(card))}</small></article>', unsafe_allow_html=True)
+                st.button("Film details", key=f"{key}_open_{offset}_{movie_id}", use_container_width=True,
+                          on_click=open_card, args=(card,))
+                save_button(card, f"{key}_save_{offset}_{movie_id}")
+
+
+def plan_with(film):
+    st.session_state.planner_seed = film.id
+    go("planner")
+
+
+def archive_page():
+    masthead("The film archive", f"{len(films):,} titles")
+    featured_ids = [i for i in (120467, 129, 157336, 769, 194, 862, 603) if i in films]
+    feature = films[featured_ids[date.today().toordinal() % len(featured_ids)]] if featured_ids else next(iter(films.values()))
+    art = poster(feature.title, feature.poster)
+    st.markdown(f'<section class="spotlight"><div><span class="eyebrow">Film of the day</span>'
+                f'<h2>{escape(feature.title)}</h2><p>{escape(feature.overview)}</p>'
+                f'<div class="meta">{escape(metadata(feature.card()))}</div></div>{art}</section>',
+                unsafe_allow_html=True)
+    st.button("Explore featured film", key="featured", on_click=open_card, args=(feature.card(),))
+
+    st.subheader("Browse the collection")
+    previous = st.session_state.get("filters", ("", (), None, 0.0, None, "Audience favorites"))
+    # Restore widgets after opening a film. Streamlit removes hidden widgets between views.
+    if "archive_query" not in st.session_state:
+        for key, value in zip(("archive_query", "genres", "decade", "min_rating", "max_runtime", "sort"), previous):
+            st.session_state[key] = list(value) if key == "genres" else value
+    query = st.text_input("Title search", placeholder="Search the archive…", key="archive_query")
+    with st.expander("Filter and sort"):
+        a, b, c = st.columns(3)
+        all_genres = sorted({g for f in films.values() for g in f.genres})
+        decades = sorted({f.year // 10 * 10 for f in films.values() if f.year}, reverse=True)
+        genres = a.multiselect("Genres (match all)", all_genres, key="genres")
+        decade = b.selectbox("Decade", [None, *decades], format_func=lambda d: f"{d}s" if d else "All decades", key="decade")
+        length = c.selectbox("Maximum runtime", [None, 90, 120, 150, 180],
+                             format_func=lambda n: f"{n} minutes" if n else "Any runtime", key="max_runtime")
+        a, b = st.columns(2)
+        rating = a.slider("Minimum audience rating", 0.0, 10.0, step=0.5, key="min_rating")
+        order = b.selectbox("Sort by", list(SORTS), key="sort")
+    matches = discover(films.values(), query, genres, decade, rating, length, order)
+    signature = (query, tuple(genres), decade, rating, length, order)
+    if st.session_state.get("filters") != signature:
+        st.session_state.filters = signature
+        st.session_state.page = 0
+    if not matches:
+        st.info("No films match these filters. Try a broader title or a different decade.")
         return
+    page = st.session_state.get("page", 0)
+    start = page * 12
+    last = min(start + 12, len(matches))
+    st.caption(f"{start + 1:,}–{last:,} of {len(matches):,} films")
+    grid([f.card() for f in matches[start:last]], "archive")
+    prev, nxt = st.columns(2)
+    if prev.button("← Previous page", disabled=page == 0):
+        st.session_state.page = page - 1
+        st.rerun()
+    if nxt.button("Next page →", disabled=last >= len(matches)):
+        st.session_state.page = page + 1
+        st.rerun()
 
-    rows = (len(cards) + cols - 1) // cols
-    idx = 0
-    for r in range(rows):
-        colset = st.columns(cols)
-        for c in range(cols):
-            if idx >= len(cards):
-                break
-            m = cards[idx]
-            idx += 1
 
-            tmdb_id = m.get("tmdb_id")
-            title = m.get("title", "Untitled")
-            poster = m.get("poster_url")
-            saved = tmdb_id in st.session_state.watchlist if tmdb_id else False
-
-            with colset[c]:
-                if poster:
-                    st.image(poster, use_column_width=True)
-                else:
-                    st.write("🖼️ No poster")
-
-                if st.button("Open", key=f"{key_prefix}_{r}_{c}_{idx}_{tmdb_id}"):
-                    if tmdb_id:
-                        goto_details(tmdb_id)
-
-                if tmdb_id and st.button(
-                    "♥ Saved" if saved else "♡ Watchlist",
-                    key=f"{key_prefix}_save_{r}_{c}_{idx}_{tmdb_id}",
-                ):
-                    toggle_watchlist(m)
+def planner_page():
+    masthead("Double features", "Two films · One evening")
+    search = st.text_input("Find your opening film", placeholder="Type a title, or pick an audience favorite")
+    choices = [f.id for f in discover(films.values(), search, order="Most rated") if f.runtime][:60]
+    if not choices:
+        st.info("No matching films with a known runtime. Try another title.")
+        return
+    seed = st.session_state.get("planner_seed")
+    if not search.strip() and seed in films and films[seed].runtime and seed not in choices:
+        choices.insert(0, seed)
+    selected = st.selectbox("Opening film", choices, index=choices.index(seed) if seed in choices else 0,
+                            format_func=lambda i: f"{films[i].title} ({films[i].year or 'year unknown'}) · {films[i].runtime} min")
+    st.session_state.planner_seed = selected
+    first = films[selected]
+    a, b = st.columns(2)
+    budget = a.slider("Total time available (minutes)", 120, 480, 300, step=5)
+    pause = b.selectbox("Intermission (minutes)", [0, 10, 15, 20, 30], index=2)
+    options = pairings(first, films.values(), budget, pause)
+    st.subheader("Choose the second film")
+    st.caption("Ranked by shared genres, then by audience rating weighted by vote count.")
+    if not options:
+        st.info("No matching second film fits. Increase your time or choose a shorter opening film.")
+        return
+    for film, shared in options:
+        with st.container(border=True):
+            pic, info = st.columns([1, 4])
+            pic.markdown(poster(film.title, film.poster), unsafe_allow_html=True)
+            with info:
+                st.subheader(film.title)
+                st.caption(metadata(film.card()))
+                st.write("Shared genres · " + ", ".join(shared))
+                total = first.runtime + pause + film.runtime
+                st.write(f"{first.runtime} min + {pause} min break + {film.runtime} min = **{total} min**"
+                         f"  ·  {budget - total} min to spare")
+                both_saved = first.id in saved and film.id in saved
+                if st.button("Both films saved" if both_saved else "Save both to watchlist",
+                             key=f"pair_{first.id}_{film.id}", disabled=both_saved):
+                    saved.update({first.id: first.card(), film.id: film.card()})
                     st.rerun()
 
-                st.markdown(f"**{title}**")
-                year = (m.get("release_date") or "")[:4]
-                rating = m.get("vote_average")
-                metadata = " · ".join(part for part in [year, f"★ {rating:.1f}" if isinstance(rating, (int, float)) and rating > 0 else ""] if part)
-                if metadata:
-                    st.caption(metadata)
+
+def live_cards(payload):
+    raw = payload.get("results", []) if isinstance(payload, dict) else payload or []
+    cards = {}
+    for movie in raw:
+        movie_id = movie.get("tmdb_id") or movie.get("id")
+        if not movie_id or not movie.get("title"):
+            continue
+        card = dict(movie, tmdb_id=int(movie_id), source="live")
+        if not card.get("poster_url") and movie.get("poster_path"):
+            card["poster_url"] = TMDB_IMG + movie["poster_path"]
+        cards[card["tmdb_id"]] = card
+    return list(cards.values())
 
 
-def to_cards_from_tfidf_items(tfidf_items):
-    cards = []
-    for x in tfidf_items or []:
-        tmdb = x.get("tmdb") or {}
-        if tmdb.get("tmdb_id"):
-            cards.append(
-                {
-                    "tmdb_id": tmdb["tmdb_id"],
-                    "title": tmdb.get("title") or x.get("title") or "Untitled",
-                    "poster_url": tmdb.get("poster_url"),
-                }
-            )
-    return cards
-
-
-# =============================
-# IMPORTANT: Robust TMDB search parsing
-# Supports BOTH API shapes:
-# 1) raw TMDB: {"results":[{id,title,poster_path,...}]}
-# 2) list cards: [{tmdb_id,title,poster_url,...}]
-# =============================
-def parse_tmdb_search_to_cards(data, keyword: str, limit: int = 24):
-    """
-    Returns:
-      suggestions: list[(label, tmdb_id)]
-      cards: list[{tmdb_id,title,poster_url}]
-    """
-    keyword_l = keyword.strip().lower()
-
-    # A) If API returns dict with 'results'
-    if isinstance(data, dict) and "results" in data:
-        raw = data.get("results") or []
-        raw_items = []
-        for m in raw:
-            title = (m.get("title") or "").strip()
-            tmdb_id = m.get("id")
-            poster_path = m.get("poster_path")
-            if not title or not tmdb_id:
-                continue
-            raw_items.append(
-                {
-                    "tmdb_id": int(tmdb_id),
-                    "title": title,
-                    "poster_url": f"{TMDB_IMG}{poster_path}" if poster_path else None,
-                    "release_date": m.get("release_date", ""),
-                }
-            )
-
-    # B) If API returns already as list
-    elif isinstance(data, list):
-        raw_items = []
-        for m in data:
-            # might be {tmdb_id,title,poster_url}
-            tmdb_id = m.get("tmdb_id") or m.get("id")
-            title = (m.get("title") or "").strip()
-            poster_url = m.get("poster_url")
-            if not title or not tmdb_id:
-                continue
-            raw_items.append(
-                {
-                    "tmdb_id": int(tmdb_id),
-                    "title": title,
-                    "poster_url": poster_url,
-                    "release_date": m.get("release_date", ""),
-                }
-            )
+def live_page():
+    masthead("Live listings", "From TMDB")
+    query = st.text_input("Search TMDB", placeholder="Look up a movie title").strip()
+    if query:
+        if len(query) < 2:
+            st.caption("Enter at least two characters.")
+            return
+        data = live_data("/tmdb/search", query=query)
     else:
-        return [], []
-
-    # Word-match filtering (contains)
-    matched = [x for x in raw_items if keyword_l in x["title"].lower()]
-
-    # If nothing matched, fallback to raw list (so never blank)
-    final_list = matched if matched else raw_items
-
-    # Suggestions = top 10 labels
-    suggestions = []
-    for x in final_list[:10]:
-        year = (x.get("release_date") or "")[:4]
-        label = f"{x['title']} ({year})" if year else x["title"]
-        suggestions.append((label, x["tmdb_id"]))
-
-    # Cards = top N
-    cards = [
-        {"tmdb_id": x["tmdb_id"], "title": x["title"], "poster_url": x["poster_url"]}
-        for x in final_list[:limit]
-    ]
-    return suggestions, cards
+        category = st.selectbox("Feed", ["trending", "popular", "top_rated", "now_playing", "upcoming"],
+                                format_func=lambda s: s.replace("_", " ").title())
+        data = live_data("/home", category=category, limit=24)
+    cards = live_cards(data)
+    if query and cards:
+        options = {card["tmdb_id"]: card for card in cards[:10]}
+        jump_key = f"jump_{query}"
+        def open_result():
+            selected = st.session_state[jump_key]
+            if selected in options:
+                open_card(options[selected])
+        st.selectbox("Jump to a result", [None, *options],
+                     format_func=lambda i: "Select a film" if i is None else
+                     f"{options[i]['title']} · {metadata(options[i])}", key=jump_key, on_change=open_result)
+    if data is not None and not cards:
+        st.info("No movies found.")
+    grid(cards, "live")
 
 
-# =============================
-# SIDEBAR (clean)
-# =============================
-with st.sidebar:
-    st.markdown("## 🎬 Menu")
-    if st.button("🏠 Home"):
-        goto_home()
+def live_recommendations(movie_id, title):
+    bundle = live_data("/movie/search", query=title, tfidf_top_n=8, genre_limit=8)
+    if bundle and bundle.get("movie_details", {}).get("tmdb_id") == movie_id:
+        similar = live_cards([item["tmdb"] for item in bundle.get("tfidf_recommendations", []) if item.get("tmdb")])
+        if similar:
+            st.subheader("Similar storylines")
+            grid([card for card in similar if card["tmdb_id"] != movie_id], "story")
+        genre = bundle.get("genre_recommendations", [])
+    else:
+        genre = live_data("/recommend/genre", tmdb_id=movie_id, limit=8)
+    if genre:
+        st.subheader("In the same genre")
+        grid(live_cards(genre), "genre")
 
-    st.markdown("---")
-    st.markdown("### 🏠 Home Feed (only home)")
-    home_category = st.selectbox(
-        "Category",
-        ["trending", "popular", "top_rated", "now_playing", "upcoming"],
-        index=0,
-    )
-    grid_cols = st.slider("Grid columns", 4, 8, 6)
-    show_watchlist = st.checkbox("Show my watchlist", value=False)
 
-# =============================
-# HEADER
-# =============================
-st.title("🎬 Movie Recommender")
-st.markdown(
-    "<div class='small-muted'>Type keyword → dropdown suggestions + matching results → open → details + recommendations</div>",
-    unsafe_allow_html=True,
-)
-st.divider()
-
-# ==========================================================
-# VIEW: HOME
-# ==========================================================
-if st.session_state.view == "home":
-    typed = st.text_input(
-        "Search by movie title (keyword)", placeholder="Type: avenger, batman, love..."
-    )
-
-    st.divider()
-
-    # SEARCH MODE (Autocomplete + word-match results)
-    if show_watchlist:
-        st.markdown("### ♡ My Watchlist")
-        poster_grid(list(st.session_state.watchlist.values()), cols=grid_cols, key_prefix="watchlist")
-        st.stop()
-
-    if typed.strip():
-        if len(typed.strip()) < 2:
-            st.caption("Type at least 2 characters for suggestions.")
-        else:
-            data, err = api_get_json("/tmdb/search", params={"query": typed.strip()})
-
-            if err or data is None:
-                st.error(f"Search failed: {err}")
-            else:
-                suggestions, cards = parse_tmdb_search_to_cards(
-                    data, typed.strip(), limit=24
-                )
-
-                # Dropdown
-                if suggestions:
-                    labels = ["-- Select a movie --"] + [s[0] for s in suggestions]
-                    selected = st.selectbox("Suggestions", labels, index=0)
-
-                    if selected != "-- Select a movie --":
-                        # map label -> id
-                        label_to_id = {s[0]: s[1] for s in suggestions}
-                        goto_details(label_to_id[selected])
-                else:
-                    st.info("No suggestions found. Try another keyword.")
-
-                st.markdown("### Results")
-                poster_grid(cards, cols=grid_cols, key_prefix="search_results")
-
-        st.stop()
-
-    # HOME FEED MODE
-    st.markdown(f"### 🏠 Home — {home_category.replace('_',' ').title()}")
-
-    home_cards, err = api_get_json(
-        "/home", params={"category": home_category, "limit": 24}
-    )
-    if err or not home_cards:
-        st.error(f"Home feed failed: {err or 'Unknown error'}")
-        st.stop()
-
-    poster_grid(home_cards, cols=grid_cols, key_prefix="home_feed")
-
-# ==========================================================
-# VIEW: DETAILS
-# ==========================================================
-elif st.session_state.view == "details":
-    tmdb_id = st.session_state.selected_tmdb_id
-    if not tmdb_id:
-        st.warning("No movie selected.")
-        if st.button("← Back to Home"):
-            goto_home()
-        st.stop()
-
-    # Top bar
-    a, b = st.columns([3, 1])
-    with a:
-        st.markdown("### 📄 Movie Details")
-    with b:
-        if st.button("← Back to Home"):
-            goto_home()
-
-    # Details (your FastAPI safe route)
-    data, err = api_get_json(f"/movie/id/{tmdb_id}")
-    if err or not data:
-        st.error(f"Could not load details: {err or 'Unknown error'}")
-        st.stop()
-
-    # Layout: Poster LEFT, Details RIGHT
-    left, right = st.columns([1, 2.4], gap="large")
-
-    with left:
-        st.markdown("<div class='card'>", unsafe_allow_html=True)
-        if data.get("poster_url"):
-            st.image(data["poster_url"], use_column_width=True)
-        else:
-            st.write("🖼️ No poster")
-        st.markdown("</div>", unsafe_allow_html=True)
-
+def details_page():
+    try:
+        movie_id = int(st.query_params.get("id", ""))
+    except ValueError:
+        st.info("Select a film in the archive or live listings.")
+        return
+    origin = st.query_params.get("from", "archive")
+    if origin not in views:
+        origin = "archive"
+    st.button(f"← {views[origin]}", key="back", on_click=go, args=(origin,))
+    film = films.get(movie_id)
+    local = st.query_params.get("source") == "archive"
+    if local and not film:
+        st.info("This film is unavailable in the archive.")
+        return
+    data = {}
+    if not local:
+        data = live_data(f"/movie/id/{movie_id}") or {}
+        if not data and not film:
+            return
+    card = dict(film.card()) if film else {}
+    card.update({k: v for k, v in data.items() if v is not None and v != ""})
+    card["source"] = "archive" if local else "live"
+    masthead(card["title"], "Archive record" if local or not data else "Live record")
+    left, right = st.columns([1, 3], gap="large")
+    left.markdown(poster(card["title"], card.get("poster_url")), unsafe_allow_html=True)
     with right:
-        st.markdown("<div class='card'>", unsafe_allow_html=True)
-        st.markdown(f"## {data.get('title','')}")
+        st.subheader(metadata(card) or "Film details")
+        genres = [g["name"] for g in data.get("genres", [])] or (film.genres if film else ())
+        st.caption(" · ".join(genres))
         if data.get("tagline"):
-            st.caption(data["tagline"])
-        release = data.get("release_date") or "-"
-        genres = ", ".join([g["name"] for g in data.get("genres", [])]) or "-"
-        metric_cols = st.columns(3)
-        metric_cols[0].metric("Rating", f"★ {data['vote_average']:.1f}" if data.get("vote_average") else "—")
-        metric_cols[1].metric("Runtime", f"{data['runtime']} min" if data.get("runtime") else "—")
-        metric_cols[2].metric("Release", release[:4] if release != "-" else "—")
-        st.markdown(
-            f"<div class='small-muted'>Genres: {genres}</div>", unsafe_allow_html=True
-        )
-        movie_card = {"tmdb_id": data["tmdb_id"], "title": data["title"], "poster_url": data.get("poster_url"), "release_date": release, "vote_average": data.get("vote_average")}
-        is_saved = data["tmdb_id"] in st.session_state.watchlist
-        if st.button("♥ Remove from watchlist" if is_saved else "♡ Add to watchlist", key=f"details_watchlist_{tmdb_id}"):
-            toggle_watchlist(movie_card)
-            st.rerun()
-        st.markdown("---")
-        st.markdown("### Overview")
-        st.write(data.get("overview") or "No overview available.")
-        st.markdown("</div>", unsafe_allow_html=True)
-
+            st.write(data["tagline"])
+        st.write(data.get("overview") or (film.overview if film else "") or "Synopsis unavailable.")
+        if data.get("cast"):
+            st.caption("Cast · " + ", ".join(p["name"] for p in data["cast"] if p.get("name")))
+        if data.get("trailer_url"):
+            st.link_button("Watch trailer ↗", data["trailer_url"])
+        save_button(card, "detail_save")
+        if film and film.runtime:
+            st.button("Build a double feature", on_click=plan_with, args=(film,))
+        if local:
+            st.button("Open live details and recommendations", on_click=go, args=("details",),
+                      kwargs={"id": movie_id, "source": "live", "from": origin})
     if data.get("backdrop_url"):
-        st.markdown("#### Backdrop")
-        st.image(data["backdrop_url"], use_column_width=True)
+        with st.expander("Film still"):
+            st.image(data["backdrop_url"], use_column_width=True)
+    if data:
+        live_recommendations(movie_id, card["title"])
 
-    if data.get("trailer_url"):
-        st.link_button("▶ Watch trailer", data["trailer_url"])
-    if data.get("cast"):
-        st.markdown("#### Cast")
-        st.write(" · ".join(person["name"] for person in data["cast"] if person.get("name")))
 
-    st.divider()
-    st.markdown("### ✅ Recommendations")
+view = st.query_params.get("view", "archive")
+if st.query_params.get("id"):
+    view = "details"
+if view == "home":  # Existing links opened the live feed.
+    view = "live"
 
-    # Recommendations (TF-IDF + Genre) via your bundle endpoint
-    title = (data.get("title") or "").strip()
-    if title:
-        bundle, err2 = api_get_json(
-            "/movie/search",
-            params={"query": title, "tfidf_top_n": 12, "genre_limit": 12},
-        )
+brand, menu = st.columns([4, 1])
+brand.markdown('<div class="wordmark">Matinée</div>', unsafe_allow_html=True)
+with menu.popover("Menu", use_container_width=True):
+    for name, label in views.items():
+        if name == "watchlist":
+            label += f" ({len(saved)})"
+        st.button(label, key=f"nav_{name}", type="primary" if name == view else "secondary",
+                  use_container_width=True, on_click=go, args=(name,))
+    st.slider("Grid columns", 3, 8, 4, key="grid_columns")
 
-        if not err2 and bundle:
-            st.markdown("#### 🔎 Similar Movies (TF-IDF)")
-            poster_grid(
-                to_cards_from_tfidf_items(bundle.get("tfidf_recommendations")),
-                cols=grid_cols,
-                key_prefix="details_tfidf",
-            )
-
-            st.markdown("#### 🎭 More Like This (Genre)")
-            poster_grid(
-                bundle.get("genre_recommendations", []),
-                cols=grid_cols,
-                key_prefix="details_genre",
-            )
-        else:
-            st.info("Showing Genre recommendations (fallback).")
-            genre_only, err3 = api_get_json(
-                "/recommend/genre", params={"tmdb_id": tmdb_id, "limit": 18}
-            )
-            if not err3 and genre_only:
-                poster_grid(
-                    genre_only, cols=grid_cols, key_prefix="details_genre_fallback"
-                )
-            else:
-                st.warning("No recommendations available right now.")
+if view == "planner":
+    planner_page()
+elif view == "live":
+    live_page()
+elif view == "details":
+    details_page()
+elif view == "watchlist":
+    masthead("My watchlist", f"{len(saved)} saved this session")
+    if saved:
+        grid(list(saved.values()), "saved")
     else:
-        st.warning("No title available to compute recommendations.")
-
+        st.info("Save a film from the archive, a live listing, or a double feature to start your watchlist.")
+else:
+    archive_page()

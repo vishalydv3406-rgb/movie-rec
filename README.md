@@ -1,6 +1,22 @@
-# Movie Recommender
+# Matinée
 
-A movie discovery app with a Streamlit interface and a FastAPI backend. It combines TMDB movie data with local TF-IDF recommendations.
+A cinema programme for browsing 45,421 films, planning a double feature, and finding live TMDB listings. The archive and planner read the bundled movie metadata. You can use both without an API key. Poster artwork loads from TMDB when available.
+
+## Try the archive
+
+From the repository directory with Python 3.11, run:
+
+```bash
+python -m venv .venv
+# PowerShell: .\.venv\Scripts\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Open **Film archive** to search by title and combine genre, decade, rating, and runtime filters. **Audience favorites** weights ratings by vote count. The archive reflects the bundled historical snapshot. **Live listings** uses the configured FastAPI service for current feeds, trailers, cast, and storyline recommendations.
+
+In **Double features**, choose an opening film, a total time budget, and an intermission. Each suggested second film fits the available minutes and shares at least one genre. The planner shows the shared genres and the time calculation. **Save both to watchlist** keeps the pair in the current Streamlit session.
 
 ## Features
 
@@ -14,9 +30,9 @@ A movie discovery app with a Streamlit interface and a FastAPI backend. It combi
 ## Requirements
 
 - Python 3.11
-- A TMDB API key for the FastAPI backend
+- A TMDB API key when running your own FastAPI backend
 
-## Run locally
+## Run the live backend locally
 
 1. Create and activate a virtual environment, then install dependencies:
 

@@ -1,0 +1,37 @@
+/* The archive uses the typography and warm paper of a cinema programme. */
+.block-container { max-width: 1220px; padding-top: 3.2rem; }
+[data-testid="stSidebar"] {border-right: 1px solid #3b3d3f;}
+.wordmark { font: italic bold 1.65rem Georgia, serif; letter-spacing: -.055em; color: #ffcc73; }
+.masthead { border-bottom: 1px solid #53514b; margin-bottom: 1.2rem; padding-bottom: .7rem;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.masthead strong { font: italic bold clamp(2.3rem, 6vw, 4.8rem)/1.1 Georgia,serif; letter-spacing: -.065em; color: #f7efdc; }
+.masthead small,.eyebrow {font: 600 .76rem/1.5 monospace; letter-spacing: .13em; text-transform: uppercase;}
+.masthead small {color:#dfcfaf;}
+.spotlight { position:relative; overflow:hidden; display:grid; grid-template-columns:1.4fr .7fr;
+  gap:2rem; align-items:center; padding:clamp(1.5rem,4vw,3.5rem); border-radius:10px;
+  background:linear-gradient(110deg,#fbe4af 0%,#efc681 57%,#ba7748 100%); color:#2a241f; }
+.spotlight h2 {color:inherit; font: bold clamp(2.4rem,5vw,4.8rem)/.98 Georgia,serif;
+  letter-spacing:-.055em; margin:.6rem 0 .8rem; padding:0;}
+.spotlight p {max-width:57ch; line-height:1.55; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;}
+.spotlight .meta {font:600 .85rem/1.5 monospace;}
+.poster { position:relative; aspect-ratio:2/3; background:#353538; border-radius:5px;
+  overflow:hidden; display:grid; place-items:center; isolation:isolate; }
+.poster.cover-0 {background:repeating-radial-gradient(circle at 70% 30%,#eeb14e 0 6%,#c75d38 6.5% 9%,#461e35 9.5% 14%);}
+.poster.cover-1 {background:repeating-linear-gradient(125deg,#1d3944 0 14%,#72a49b 14.3% 20%,#f5d6a4 20.3% 22%,#bf6544 22.3% 29%);}
+.poster.cover-2 {background:radial-gradient(circle at 37% 38%,#f6d88b 0 22%,transparent 22.5%),repeating-linear-gradient(31deg,#17182b 0 13%,#974b59 13.5% 19%,#d58263 19.5% 22%);}
+.poster.cover-3 {background:repeating-radial-gradient(ellipse at 0 97%,#4a6684 0 10%,#a4c1bd 10.5% 15%,#e6b474 15.5% 19%,#282a41 19.5% 27%);}
+.poster::before {content:"";position:absolute;inset:0;background:linear-gradient(0deg,#181519f5,transparent 75%);}
+.poster span {z-index:1;align-self:end;color:#fff4d7; font:italic bold clamp(1rem,2vw,1.85rem)/1.04 Georgia,serif;
+  padding:0 .8rem 1rem;text-align:center;overflow-wrap:anywhere;}
+.poster i {position:absolute; z-index:2; inset:0; background-size:cover; background-position:center;}
+.spotlight .poster {width:min(78%,210px); margin:auto; transform:rotate(6deg); border:5px solid #fff0cf;
+  box-shadow: 10px 15px 0 #784d3a88, 0 12px 24px #32281866;}
+.film-card {margin-bottom:.35rem;}
+.film-card h3 {font-size:1rem; line-height:1.3; padding:.65rem 0 .12rem; margin:0; color:#f6f2e8;}
+.film-card small {font: .78rem/1.4 monospace; color:#e4c891;}
+@media(max-width: 640px) {
+  .spotlight {grid-template-columns:1fr 30%; gap:.6rem; padding:1.25rem;}
+  .spotlight h2 {font-size:2rem;}
+  .spotlight .poster {width:100%;}
+  .spotlight p { -webkit-line-clamp:2;}
+}
