@@ -163,9 +163,58 @@ class RecommendationLog(Base):
     __table_args__ = (Index("ix_recs_user_time", "user_id", "created"),)
 
 
+class Journal(Base):
+    __tablename__ = "progress"
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    media_key = Column(String(96), primary_key=True)
+    data = Column(JSON, nullable=False)
+
+
+class SocialProfile(Base):
+    __tablename__ = "social_profiles"
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    avatar = Column(String(16), nullable=False, default="🎬")
+    public = Column(Boolean, nullable=False, default=False)
+    playlist = Column(JSON, nullable=False, default=list)
+
+
+class Follow(Base):
+    __tablename__ = "follows"
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    target = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+
+
+class Post(Base):
+    __tablename__ = "discussion"
+    id = Column(String(36), primary_key=True)
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    film = Column(Integer, index=True, nullable=False)
+    body = Column(String(1200), nullable=False)
+    spoiler = Column(Boolean, nullable=False)
+    created = Column(Integer, nullable=False, default=now)
+
+
+class Room(Base):
+    __tablename__ = "voting_rooms"
+    id = Column(String(48), primary_key=True)
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    choices = Column(JSON, nullable=False)
+    expires = Column(Integer, nullable=False)
+
+
+class Vote(Base):
+    __tablename__ = "ballots"
+    room = Column(ForeignKey("voting_rooms.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    choice = Column(Integer, nullable=False)
+
+
 def database_url() -> str:
-    return os.getenv("DATABASE_URL", "sqlite:///matinee.db").replace(
-        "postgresql://", "postgresql+psycopg://", 1
+    return (
+        (os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL") or "sqlite:///matinee.db")
+        .strip()
+        .replace("postgres://", "postgresql://", 1)
+        .replace("postgresql://", "postgresql+psycopg://", 1)
     )
 
 
@@ -174,7 +223,12 @@ def make_engine(url: str):
     if url.startswith("sqlite"):
         opts["connect_args"] = {"check_same_thread": False, "timeout": 15}
     else:
-        opts.update(pool_size=5, max_overflow=5, pool_timeout=5, connect_args={"connect_timeout": 5})
+        opts.update(
+            pool_size=5,
+            max_overflow=5,
+            pool_timeout=5,
+            connect_args={"connect_timeout": 6, "prepare_threshold": None},
+        )
     engine = create_engine(url, **opts)
     if url.startswith("sqlite"):
 

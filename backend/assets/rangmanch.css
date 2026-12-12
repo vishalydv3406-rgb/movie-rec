@@ -20,6 +20,14 @@ header{border:none;padding:16px 0;flex-wrap:wrap}
 .rail>* ,nav>*{flex:none;scroll-snap-align:start}
 .rail .film{width:133px}
 #connections:empty{display:none}
+.stack{display:grid;gap:12px;margin:12px 0}
+.stack label{display:flex;align-items:center;gap:8px}
+.stack input[type=checkbox]{width:20px;min-height:22px;flex:none}
+.thread{border-left:2px solid var(--gold);padding-left:14px}
+.stack a{padding:10px 0}
+.stack button{overflow-wrap:anywhere}
+.stack .google{background:white;color:#182f30;border-radius:10px;text-align:center;font-weight:650}
+@media(max-width:490px){header button{padding:8px 6px;font-size:.76rem}#login{max-width:23%}}
 #moods{margin-top:10px}
 #moods button{background:none;border:0;color:var(--muted);padding:5px 8px;min-height:34px}
 #moods button:is(:hover,:first-child),.film .why{color:var(--gold)}

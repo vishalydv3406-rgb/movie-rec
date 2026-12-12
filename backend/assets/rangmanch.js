@@ -9,6 +9,7 @@ function action(text,fn,src){
   return b;
 }
 function modal(title){
+  el("feedback").textContent="";
   panel.replaceChildren(node("h2",title));
   studio.showModal();studio.scrollTop=0;
 }
@@ -59,6 +60,7 @@ el("moods").append(action("✦ For you",()=>recommend({})),...moods.map(m=>actio
 let previous=null;
 function ask(group=false,refine=false){
   modal(group?"Group picks":"Ask Rangmanch");
+  if(!group)panel.append(action("Start a conversation",chat));
   panel.append(node("p",group?"Enter one favourite archive film per person, one per line. The least satisfied member gets 45% of the vote.":"Describe a film, a feeling or a time limit. This assistant searches the film archive."));
   const q=node(group?"textarea":"input","");
   q.maxLength=300;q.placeholder=group?"Interstellar\nToy Story":"Mind-bending films under 2 hours";
@@ -171,7 +173,7 @@ function enhanceDetail(item){
     watch.target="_blank";watch.rel="noopener noreferrer";
     watch.href="https://www.justwatch.com/in/search?q="+encodeURIComponent(item.title);row.append(watch);
   }
-  const track=node("details",""),form=node("form","","filters"),status=node("p",record.done?"Completed · "+new Date(record.done).toLocaleDateString():"Progress stays in this browser.");
+  const track=node("details",""),form=node("form","","filters"),status=node("p",record.done?"Completed · "+new Date(record.done).toLocaleDateString():profile&&!vault?"Progress syncs to your account.":"Progress stays in this browser.");
   track.append(node("summary","Progress & collections"),form,status);
   function number(label,name,max){
     const n=field(form,label,node("input",""));n.type="number";n.min=0;n.max=max;n.value=record[name]||0;return n;
@@ -192,12 +194,14 @@ function enhanceDetail(item){
       next.set(id,{item:{...item},progress:+progress.value,season:+season?.value||0,episode:+episode?.value||0,
         done:+progress.value===100?record.done||Date.now():null,list:list.value.trim()});
       if(vault)await lockRecords(vault,entries,next);
+      else if(profile&&features.cloud)await syncRecord(next.get(id));
       else if(!storage.set("rangmanch.journal."+(profile?"user."+profile:"guest"),JSON.stringify([...next])))throw Error("Browser storage unavailable.");
       journal=next;Object.assign(record,next.get(id));status.textContent="Progress saved · "+progress.value+"%";
     }catch(err){status.textContent=err.message}
     finally{busy=false}
   };
   box.append(row,track);
+  if(item.kind==="films"&&profile&&!vault&&features.cloud)row.append(action("Discuss",()=>{detail.close();discussion(item)}));
   queueMicrotask(()=>poster(item));
   if(item.kind!=="films")return;
   const universe=el("universe");
@@ -274,6 +278,7 @@ async function dna(){
   }
   wrapped(false);
   panel.append(action("Month",()=>wrapped(true)),action("Year",()=>wrapped(false)),stats,node("h3","Collections & progress"),node("p","Use Progress & collections on a title to log it here."));
+  if(profile&&!vault&&features.cloud&&readJournal().size)panel.append(action("Import older browser progress",importProgress));
   collections(panel);
   panel.append(action("Export library & progress · unencrypted JSON",exportLibrary));
   const liked=[...entries.values()].filter(i=>i.kind==="films"&&(i.score>=4||(!i.score&&i.saved))).slice(-500);

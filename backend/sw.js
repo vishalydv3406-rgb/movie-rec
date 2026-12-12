@@ -1,5 +1,5 @@
-const cacheName="rangmanch-v3";
-self.addEventListener("install",event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(["/assets/stage.svg","/assets/cinema.css","/assets/rangmanch.css","/assets/discover.js","/assets/rangmanch.js"]))));
+const cacheName="rangmanch-v31";
+self.addEventListener("install",event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(["/assets/stage.svg","/assets/cinema.css","/assets/rangmanch.css","/assets/discover.js","/assets/rangmanch.js","/assets/community.js"]))));
 self.addEventListener("fetch",event=>{
   const url=new URL(event.request.url);
   if(url.origin!==location.origin||event.request.method!=="GET")return;

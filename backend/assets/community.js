@@ -1,0 +1,225 @@
+"use strict";
+const feedback=el("feedback");
+function run(fn){
+  return async e=>{
+    const b=e?.currentTarget;
+    if(b)b.disabled=true;
+    feedback.textContent="";
+    try{await fn(e)}
+    catch(err){feedback.textContent=err.status===404?"Private, missing or expired.":err.status===422?"Check your selection.":err.message}
+    finally{if(b)b.disabled=false}
+  };
+}
+function accountOptions(){
+  el("options")?.remove();
+  const box=node("div","","stack");box.id="options";
+  el("accountTitle").after(box);
+  if(!profile&&features.cloud){
+    if(features.google&&!deviceOnly){
+      const link=node("a","Continue with Google");
+      link.href="/api/v1/google/start";link.className="google";box.append(link);
+    }
+    box.append(action(deviceOnly?"Use cloud account":"Unlock a device profile",()=>{
+      deviceOnly=!deviceOnly;registration=false;authView();accountOptions();
+    }));
+  }
+  if(profile){
+    box.append(action("Export library · unencrypted JSON",exportLibrary));
+    box.append(action(vault?"Delete device profile":"Delete account",async()=>{
+      if(prompt("This permanently deletes this profile and its saved data. Type "+profile+" to confirm.")!==profile)return;
+      try{
+        if(vault)localStorage.removeItem(vault.name);
+        else{
+          await api("club/account?confirm="+encodeURIComponent(profile),null,"DELETE");
+          localStorage.removeItem("rangmanch.journal.user."+profile);
+        }
+        storage.set("matinee.member","no");location.replace("/");
+      }catch{el("message").textContent="Could not delete account."}
+    }));
+  }
+}
+function syncRecord(r){
+  const {kind,id,title,subtitle,poster,minutes,director}=r.item;
+  return api("club/progress",{kind,id:String(id),title,subtitle:String(subtitle||""),poster:poster||"",minutes,director:director||"",progress:r.progress,season:r.season,episode:r.episode,done:r.done,collection:r.list});
+}
+const importProgress=run(async()=>{
+  const remote=new Map((await api("club/progress")).items);
+  for(const [id,r] of readJournal())if(!remote.has(id))await syncRecord(r);
+  localStorage.removeItem("rangmanch.journal.user."+profile);
+  feedback.textContent="Imported browser progress. Existing cloud entries were preserved.";
+});
+function strip(list){
+  const rail=node("div","","rail");
+  list.forEach((i,n)=>{
+    const b=card(i,n);b.onclick=()=>{studio.close();openItem(i)};rail.append(b);
+  });
+  return rail;
+}
+async function discussion(item){
+  modal(item.title);
+  const form=node("form","","stack"),body=node("textarea",""),spoiler=node("input","");
+  spoiler.type="checkbox";body.required=true;body.maxLength=1200;body.placeholder="Write a review or join the discussion";
+  form.append(body);field(form,"Contains spoilers",spoiler);
+  form.append(node("button","Post as "+profile,"gold"));
+  form.onsubmit=run(async e=>{
+    e.preventDefault();
+    await api("club/discussion/"+item.id,{body:body.value,spoiler:spoiler.checked});await discussion(item);
+  });
+  const posts=node("div","","stack");
+  panel.append(node("p","Visible to all signed-in members. Your private notes stay separate."),form,posts);
+  await run(async()=>{
+    const result=await api("club/discussion/"+item.id);
+    for(const post of result.items){
+      const wrap=node("div","","thread");
+      wrap.append(node("strong",post.username));
+      const msg=node(post.spoiler?"details":"p","");
+      if(post.spoiler)msg.append(node("summary","Reveal spoiler"));
+      msg.append(post.body);wrap.append(msg);
+      if(post.mine)wrap.append(action("Remove",run(async()=>{
+        await api("club/post/"+post.id,null,"DELETE");wrap.remove();
+      })));
+      posts.append(wrap);
+    }
+  })();
+}
+function member(name){
+  return run(async()=>{
+    const path="club/members/"+encodeURIComponent(name);
+    const person=await api(path);
+    modal(person.avatar+" "+person.name);
+    panel.append(action("← Club",club),node("p","@"+person.username));
+    if(profile!==person.username)panel.append(action(person.following?"Unfollow":"Follow",run(async()=>{
+      await api(path+"?enabled="+!person.following,{});member(name);
+    })));
+    panel.append(strip(person.items));
+  })();
+}
+const club=run(async()=>{
+  await restored;
+  modal("Rangmanch Club");
+  const box=node("div","","stack");
+  panel.append(box);
+  box.append(action("Discovery chat",chat),action("Group picks",()=>ask(true)));
+  if(features.calendar)box.append(action("Upcoming films",calendar));
+  if(!profile||vault||!features.cloud){
+    box.append(node("p",features.cloud?"Sign in with a cloud account for voting, discussions and public playlists.":"Cloud features are unavailable. Local profiles and group picks still work."));
+    if(!profile)box.append(action("Sign in",()=>{studio.close();el("login").click()}));
+    return;
+  }
+  const me=await api("club/profile");
+  box.append(node("h3","@"+profile),node("p","Choose films to share on your profile. Other library entries stay private."));
+  const avatar=options("Avatar",Object.fromEntries(["🎬","🎭","🎧","📚","🍿","🌌"].map(v=>[v,v])),box);
+  avatar.value=me.avatar;
+  const visible=node("input","");visible.type="checkbox";visible.checked=me.public;field(box,"Publish profile to members",visible);
+  const selectedIds=new Set(me.playlist);
+  const choices=node("details","");choices.append(node("summary","Playlist · choose up to 40 saved films"));
+  const films=new Map([...entries.values()].filter(i=>i.kind==="films"&&i.saved).map(i=>[+i.id,i]));
+  if(me.playlist.length)for(const i of (await api("explore/taste",{ids:me.playlist})).items)films.set(+i.id,i);
+  for(const [id,i] of films){
+    const c=node("input","");c.type="checkbox";c.checked=selectedIds.has(id);
+    c.onchange=()=>c.checked?selectedIds.add(id):selectedIds.delete(id);field(choices,i.title,c);
+  }
+  box.append(choices,action("Save profile",run(async()=>{
+    await api("club/profile",{avatar:avatar.value,public:visible.checked,playlist:[...selectedIds]});
+    feedback.textContent="Profile saved.";
+  })));
+  const user=node("input","");user.placeholder="Find a public username";
+  box.append(user,action("Find member",()=>member(user.value.trim())));
+  for(const name of me.following)box.append(action("@"+name,()=>member(name)));
+  const ids=items.filter(i=>i.kind==="films").slice(0,8).map(i=>+i.id);
+  box.append(node("h3","Movie night"));
+  if(ids.length>1)box.append(action("Start a vote on the first "+ids.length+" films in the current results",run(async()=>{
+    const result=await api("club/rooms",{ids});room(result.code);
+  })));
+  const code=node("input","");code.placeholder="Room code";
+  box.append(code,action("Join room",()=>room(code.value.trim())));
+});
+el("club").onclick=club;
+let poll;
+studio.addEventListener("close",()=>clearTimeout(poll));
+function room(code){
+  if(!/^[\w-]{32}$/.test(code)){feedback.textContent="Enter a valid room code.";return}
+  modal("Movie night");
+  const box=node("div","","stack");
+  panel.append(node("p","Share this invite with friends. Anyone with the code and an account can vote for 24 hours. Totals refresh every 4 seconds."),node("small",code),action("Copy invite",run(async()=>{
+    await navigator.clipboard.writeText(location.origin+"/#vote="+code);feedback.textContent="Invite copied.";
+  })),box);
+  let revision=0,last="";
+  const update=run(async choice=>{
+    const seq=++revision;
+    clearTimeout(poll);
+    const result=await api("club/rooms/"+code+(choice?"/"+choice:""),choice?{}:null);
+    if(!box.isConnected||!studio.open||seq!==revision)return;
+    const data=JSON.stringify(result);
+    if(data!==last)box.replaceChildren(...result.items.map(i=>action((result.mine===+i.id?"✓ ":"")+i.title+" · "+i.votes,()=>update(i.id))));
+    last=data;poll=setTimeout(()=>{if(box.isConnected&&studio.open)update()},4000);
+  });
+  update();
+}
+function invite(){
+  const code=location.hash.match(/^#vote=([\w-]{32})$/)?.[1];
+  if(code)sessionStorage.setItem("vr.vote",code);
+  const pending=sessionStorage.getItem("vr.vote");
+  if(pending&&profile&&!vault){
+    sessionStorage.removeItem("vr.vote");history.replaceState(null,"","/");room(pending);
+  }else if(code)club();
+}
+restored.then(invite);
+el("account").addEventListener("close",()=>{if(profile)invite()});
+
+function calendar(){
+  modal("Upcoming films");
+  const box=node("div","","stack");panel.append(box);
+  run(async()=>{
+    const response=await fetch("/home?category=upcoming");
+    if(!response.ok)throw Error("Release calendar unavailable.");
+    const releases=(await response.json()).filter(i=>i.release_date>=new Date().toISOString().slice(0,10)).sort((a,b)=>a.release_date.localeCompare(b.release_date));
+    if(!releases.length)box.textContent="No upcoming dates available.";
+    for(const i of releases){
+      const download=node("a","Add release reminder");
+      const day=i.release_date.replaceAll("-","");
+      const title=i.title.replace(/[\r\n,;\\]/g," ");
+      const stamp=new Date().toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
+      download.href="data:text/calendar;charset=utf-8,"+encodeURIComponent(["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Rangmanch//EN","BEGIN:VEVENT","UID:"+i.tmdb_id+"@rangmanch","DTSTAMP:"+stamp,"DTSTART;VALUE=DATE:"+day,"SUMMARY:"+title,"BEGIN:VALARM","ACTION:DISPLAY","TRIGGER:-P1D","DESCRIPTION:"+title,"END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n"));
+      download.download="release-"+day+".ics";
+      box.append(action(i.release_date+" · "+i.title,()=>choose("cinema",i.title)),download);
+    }
+  })();
+}
+function chat(){
+  modal("Discovery chat");
+  const log=node("div","","stack"),form=node("form","","stack"),q=node("input",""),ai=node("input","");
+  const turns=[];let context={},last=[];
+  ai.type="checkbox";
+  if(features.ai&&profile&&!vault)field(form,"Use AI · send chat and shortlisted film details to OpenAI",ai);
+  q.maxLength=280;q.required=true;q.placeholder="Films like Interstellar";
+  const send=node("button","Send","gold");
+  form.append(q,send);panel.append(node("p","Try a film or mood, then refine with “under 90 minutes”, “in Hindi” or “more”. Use “reset” to start over."),log,form);
+  form.onsubmit=run(async e=>{
+    e.preventDefault();if(send.disabled)return;
+    const text=q.value.trim();if(!text)return;
+    q.value="";
+    if(text.toLowerCase()==="reset"){turns.length=0;last=[];context={};log.replaceChildren();return}
+    send.disabled=true;
+    try{
+      turns.push(text);log.append(node("strong",text));
+      const more=/^(more|another|next)/i.test(text);
+      if(/\b(watched|like|similar to|loved)\b/i.test(text)){context={};last=[]}
+      const query=more?context.query||"":text;
+      const body={...context,query,exclude:more?last.slice(-500).map(i=>+i.id):[]};
+      if(/\d/.test(text))delete body.minutes;
+      if(/\b(in|hindi|english|korean|japanese)\b/i.test(text))delete body.language;
+      if(!more&&/[a-z]/i.test(text)&&!/(under|minutes|hours|^in )/i.test(text))delete body.mood;
+      const result=await api("explore",body);
+      const picks=result.items.slice(0,5);
+      context={query,minutes:result.minutes,language:result.language,mood:result.mood,seeds:result.anchor?[result.anchor]:body.seeds||[]};
+      last=more?[...last,...picks]:picks;
+      const msg=node("p",picks.length?"Try "+picks[0].title+" · "+picks[0].why:"No matches. Try resetting your filters.");
+      log.append(msg,strip(picks));
+      if(ai.checked&&picks.length){
+        try{msg.textContent=(await api("assistant",{turns:turns.slice(-6),ids:picks.map(i=>+i.id)})).answer}
+        catch{msg.append(" · AI unavailable. Showing archive matches.")}
+      }
+    }finally{send.disabled=false;q.focus();form.scrollIntoView({block:"nearest"})}
+  });q.focus();
+}

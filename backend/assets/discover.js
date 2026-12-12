@@ -9,7 +9,12 @@ let kind="all", items=[], selected, page=0, browsingLibrary=false, registration=
 let sequence=0, busy=false, profile=null, renewal;
 let entries=new Map();
 const guestKey="matinee.guest.library.v1";
-const deviceOnly=document.body.dataset.device==="true";
+let deviceOnly=document.body.dataset.device==="true";
+let features={};
+const ready=api("features").then(data=>{
+  features=data;
+  deviceOnly=!features.cloud;
+}).catch(()=>{});
 let vault=null;
 const storage = {
   get(k){try{return localStorage.getItem(k)}catch{return null}},
@@ -110,9 +115,11 @@ async function loadAccount(){
     const item=film(row);
     list.set(key(item),{...item,...list.get(key(item)),saved:true});
   }
+  const synced=features.cloud?await api("club/progress"):null;
   entries=list;
   profile=me.username;
   journal=readJournal();
+  if(synced)journal=new Map([...journal,...synced.items]);
   el("login").textContent=me.display_name;
   storage.set("matinee.member","yes");
 }
@@ -126,7 +133,7 @@ function authView(){
   el("message").textContent=profile?"Your library is private.":"Guest saves stay separate from your account.";
   if(deviceOnly)el("message").textContent="Device profile · Your password unlocks this browser’s encrypted library. Reloading locks it. No sync or password recovery. Clearing site data deletes it.";
 }
-el("login").onclick=()=>{authView();el("account").showModal()};
+el("login").onclick=async()=>{await ready;authView();accountOptions();el("account").showModal()};
 el("switch").onclick=()=>{registration=!registration;authView()};
 document.querySelectorAll(".close").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 el("account").onclose=()=>el("credentials").reset();
@@ -417,9 +424,13 @@ el("more").hidden=location.search.includes("similar=")||page<12;
 el("note").textContent="Select a title for ratings, trailers and similar films.";
 badges();
 window.addEventListener("pageshow",e=>{if(e.persisted && profile)location.reload()});
-if(!deviceOnly && storage.get("matinee.member")==="yes"){
-  loadAccount().then(refresh).catch(e=>{
+if(location.hash==="#signed-in"){
+  storage.set("matinee.member","yes");
+  history.replaceState(null,"","/");
+}
+const restored=ready.then(async()=>{
+  if(!deviceOnly && storage.get("matinee.member")==="yes")await loadAccount().then(refresh).catch(e=>{
     el("note").textContent="Unable to restore your account. Sign in again. Guest mode is active.";
     if(e.status===401)storage.set("matinee.member","no");
   });
-}
+});

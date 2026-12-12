@@ -1,0 +1,195 @@
+"""Optional Google sign-in and grounded chat. Credentials stay server-side."""
+
+import base64
+import hashlib
+import logging
+import os
+import re
+import secrets
+from functools import lru_cache
+from urllib.parse import urlencode
+
+import httpx
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from pydantic import Field
+from sqlalchemy import inspect, select
+
+from . import auth, media
+from .bootstrap import initialize
+from .community import cards
+from .db import Movie, Preference, User
+from .library import DB, Owner
+
+router = APIRouter(prefix="/api/v1")
+callback = "/api/v1/google/callback"
+
+
+def configured(*names):
+    return all(os.getenv(n) for n in names)
+
+
+def origin():
+    domain = os.getenv("VERCEL_PROJECT_PRODUCTION_URL", "")
+    url = os.getenv("PUBLIC_ORIGIN", "").strip().rstrip("/") or ("https://" + domain if domain else "")
+    return url if re.fullmatch(r"https://[a-zA-Z0-9.-]+", url) else ""
+
+
+def google_ready():
+    return configured("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET") and bool(origin())
+
+
+@lru_cache(maxsize=4)
+def schema(engine):
+    if not {"progress", "social_profiles", "discussion", "ballots", "follows", "voting_rooms"}.issubset(
+        inspect(engine).get_table_names()
+    ):
+        raise ValueError("Migration needed")
+    with engine.connect() as db:
+        if db.scalar(select(Movie.id).limit(1)) is None:
+            raise ValueError("Catalog required")
+    return True
+
+
+@router.get("/features")
+def features(request: Request):
+    ready = False
+    engine = request.app.state.engine
+    production = os.getenv("VERCEL_ENV") == "production"
+    postgres = engine.dialect.name == "postgresql"
+    if not os.getenv("VERCEL") or postgres:
+        try:
+            ready = initialize(engine) if production and postgres else schema(engine)
+        except Exception as exc:
+            logging.getLogger("matinee").warning("Account setup unavailable (%s)", type(exc).__name__)
+    cloud = ready and (not os.getenv("VERCEL") or len(os.getenv("JWT_SECRET", "")) >= 32)
+    return dict(
+        cloud=cloud,
+        database=ready,
+        google=cloud and google_ready(),
+        origin=origin(),
+        ai=cloud and configured("OPENAI_API_KEY", "OPENAI_MODEL"),
+        calendar=configured("TMDB_API_KEY"),
+    )
+
+
+@router.get("/google/start")
+def google(request: Request):
+    if not features(request)["google"]:
+        raise HTTPException(503, "Google login unavailable")
+    if request.url.hostname != origin().split("//")[1]:
+        return RedirectResponse(origin() + "/api/v1/google/start")
+    state = secrets.token_urlsafe(32)
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    query = urlencode(
+        dict(
+            client_id=os.environ["GOOGLE_CLIENT_ID"],
+            redirect_uri=origin() + callback,
+            response_type="code",
+            scope="openid profile",
+            state=state,
+            code_challenge=challenge,
+            code_challenge_method="S256",
+        )
+    )
+    response = RedirectResponse("https://accounts.google.com/o/oauth2/v2/auth?" + query)
+    response.set_cookie(
+        "vr_oauth",
+        state + "." + verifier,
+        max_age=600,
+        path=callback,
+        secure=True,
+        httponly=True,
+        samesite="lax",
+    )
+    return response
+
+
+@router.get("/google/callback")
+def complete(request: Request, db: DB, code: str = "", state: str = ""):
+    expected, _, verifier = request.cookies.get("vr_oauth", "").partition(".")
+    if (
+        not google_ready()
+        or not verifier
+        or not code
+        or not secrets.compare_digest(state.encode(), expected.encode())
+    ):
+        raise HTTPException(400, "Restart Google login")
+    try:
+        with httpx.Client(timeout=8) as client:
+            token = client.post(
+                "https://oauth2.googleapis.com/token",
+                data=dict(
+                    code=code,
+                    client_id=os.environ["GOOGLE_CLIENT_ID"],
+                    client_secret=os.environ["GOOGLE_CLIENT_SECRET"],
+                    code_verifier=verifier,
+                    grant_type="authorization_code",
+                    redirect_uri=origin() + callback,
+                ),
+            )
+            token.raise_for_status()
+            info = client.get(
+                "https://openidconnect.googleapis.com/v1/userinfo",
+                headers={"Authorization": "Bearer " + token.json()["access_token"]},
+            )
+            info.raise_for_status()
+            identity = info.json()
+            sub = identity["sub"]
+            if not isinstance(sub, str) or not sub:
+                raise ValueError()
+    except (httpx.HTTPError, KeyError, ValueError, TypeError):
+        raise HTTPException(502, "Google sign-in failed. Start again.") from None
+    # Colon cannot appear in password registrations. Never link accounts by display name.
+    name = "g:" + auth.digest(sub)[:32]
+    user = db.scalar(select(User).where(User.username == name))
+    if not user:
+        user = User(
+            username=name,
+            display_name=(identity.get("name") or "Google member")[:80],
+            password_hash=auth.hasher.hash(secrets.token_urlsafe(48)),
+        )
+        db.add(user)
+        db.flush()
+        db.add(Preference(user_id=user.id))
+    response = RedirectResponse("/#signed-in", status_code=303, headers={"Referrer-Policy": "no-referrer"})
+    response.delete_cookie("vr_oauth", path=callback, secure=True, httponly=True, samesite="lax")
+    media.set_tokens(response, auth.create_session(user, request, db), request)
+    return response
+
+
+class Chat(auth.Payload):
+    turns: list[str] = Field(min_length=1, max_length=6)
+    ids: list[int] = Field(min_length=1, max_length=8)
+
+
+@router.post("/assistant")
+def assistant(body: Chat, user: Owner):
+    if not configured("OPENAI_API_KEY", "OPENAI_MODEL"):
+        raise HTTPException(503, "AI unavailable")
+    if any(len(t) > 600 for t in body.turns):
+        raise HTTPException(422, "Shorten conversation")
+    shortlist = [
+        {k: f[k] for k in ("title", "subtitle", "genres", "minutes", "language")} for f in cards(body.ids)
+    ]
+    prompt = "You are Rangmanch. Use only the supplied shortlist for recommendations. Avoid spoilers and unsupported facts. Answer the latest request in under 100 words, using the user's language. Explain tradeoffs or ask one clarifying question if there is no match."
+    messages = [dict(role="system", content=prompt + " Shortlist " + str(shortlist))] + [
+        dict(role="user", content=t) for t in body.turns
+    ]
+    try:
+        response = httpx.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]},
+            json=dict(
+                model=os.environ["OPENAI_MODEL"], messages=messages, max_completion_tokens=450, store=False
+            ),
+            timeout=18,
+        )
+        response.raise_for_status()
+        text = response.json()["choices"][0]["message"]["content"]
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError()
+        return {"answer": text[:2400]}
+    except (httpx.HTTPError, ValueError, IndexError, KeyError, TypeError):
+        raise HTTPException(502, "AI unavailable") from None

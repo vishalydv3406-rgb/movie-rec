@@ -18,7 +18,19 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import archive_page, auth, discovery, library, live, media, monitor, planning, recommend
+from . import (
+    archive_page,
+    auth,
+    community,
+    discovery,
+    library,
+    live,
+    media,
+    monitor,
+    planning,
+    recommend,
+    services,
+)
 from .db import Movie, database_url, make_engine
 
 log = logging.getLogger("matinee")
@@ -59,6 +71,8 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
             "/api/v1/auth/register",
             "/api/v1/auth/login",
             "/api/v1/browser/login",
+            "/api/v1/assistant",
+            "/api/v1/google/callback",
         }
         key = (request.client.host if request.client else "local", restricted)
         counts[key] += 1
@@ -131,6 +145,8 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
     app.include_router(planning.router)
     app.include_router(archive_page.router)
     app.include_router(discovery.router)
+    app.include_router(community.router)
+    app.include_router(services.router)
 
     @app.get("/sw.js", include_in_schema=False)
     def worker():

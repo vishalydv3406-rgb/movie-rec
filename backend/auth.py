@@ -137,6 +137,10 @@ def login(data: Credentials, request: Request, db: Session = Depends(session)) -
         raise denied() from None
     if not user:
         raise denied()
+    return create_session(user, request, db)
+
+
+def create_session(user: User, request: Request, db: Session) -> Tokens:
     raw = secrets.token_urlsafe(48)
     row = Login(user_id=user.id, id=str(uuid4()), refresh_hash=digest(raw), expires=now() + 30 * 86400)
     db.add(row)

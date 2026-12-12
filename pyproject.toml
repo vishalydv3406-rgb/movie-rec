@@ -3,6 +3,7 @@ name = "matinee-api"
 version = "2.0.0"
 requires-python = ">=3.11,<3.15"
 dependencies = [
+    "alembic>=1.15,<2",
     "fastapi>=0.120,<1",
     "uvicorn>=0.35,<1",
     "python-dotenv>=1.1,<2",
