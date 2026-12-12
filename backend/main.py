@@ -6,6 +6,7 @@ import os
 import secrets
 import time
 from collections import defaultdict
+from pathlib import Path
 from uuid import uuid4
 
 from dotenv import load_dotenv
@@ -13,10 +14,11 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import archive_page, auth, library, live, monitor, planning, recommend
+from . import archive_page, auth, library, live, media, monitor, planning, recommend
 from .db import Movie, database_url, make_engine
 
 log = logging.getLogger("matinee")
@@ -53,7 +55,11 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
             counts.clear()
             window = int(start // 60)
         path = request.url.path
-        restricted = path in {"/api/v1/auth/register", "/api/v1/auth/login"}
+        restricted = path.rstrip("/") in {
+            "/api/v1/auth/register",
+            "/api/v1/auth/login",
+            "/api/v1/browser/login",
+        }
         key = (request.client.host if request.client else "local", restricted)
         counts[key] += 1
         try:
@@ -124,4 +130,6 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
     app.include_router(monitor.router)
     app.include_router(planning.router)
     app.include_router(archive_page.router)
+    app.mount("/assets", StaticFiles(directory=Path(__file__).with_name("assets")), name="web-assets")
+    app.include_router(media.router, prefix="/api/v1")
     return app

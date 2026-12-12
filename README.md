@@ -8,6 +8,10 @@ A film archive, personal recommendation engine and movie-night planner built on 
 
 ## Try it
 
+The [web interface](http://localhost:8000/) runs on the FastAPI port. **All** searches the archive plus newer films, series, anime, songs and fiction in parallel. An explicit multi-catalog search sends your query to Cinemeta, TVmaze, Kitsu, Apple and Open Library. Choose **Film archive** for local-only title searches, spelling suggestions, audience filters and pagination. Open a result to rate it out of five, save it, or follow a YouTube trailer or search link. **Surprise me** picks a result from the current selection.
+
+Sign in for an account library when PostgreSQL and a stable signing secret are configured. Apply `python -m alembic upgrade head` before updating existing installations. Browser sessions use HttpOnly cookies. The new `media_entries` table stores non-archive saves and scores separately from archive recommendation signals. On Vercel without a PostgreSQL URL and signing secret, the web interface offers encrypted device profiles limited to one browser. Reloading locks a device profile. Losing the password or clearing site data makes those saves unrecoverable. Guest saves are separate and unencrypted. Run `python -m scripts.build_imdb` when refreshing the archive to update trailer lookups.
+
 ```bash
 git clone https://github.com/vishalydv3406-rgb/movie-rec.git
 cd movie-rec

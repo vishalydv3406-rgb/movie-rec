@@ -126,6 +126,25 @@ class History(OwnedFilm, Base):
     __table_args__ = (Index("ix_history_time", "user_id", "updated"),)
 
 
+class MediaEntry(Base):
+    """A viewer's rating or saved item for content outside the film archive."""
+
+    __tablename__ = "media_entries"
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    kind = Column(String(16), primary_key=True)
+    external_id = Column(String(64), primary_key=True)
+    title = Column(String(500), nullable=False)
+    subtitle = Column(String(320), nullable=False)
+    poster = Column(String(1024), nullable=False)
+    score = Column(Integer)
+    saved = Column(Boolean, nullable=False)
+    updated = Column(Integer, nullable=False, default=now)
+    __table_args__ = (
+        CheckConstraint("score BETWEEN 1 AND 5"),
+        Index("ix_media_owner_time", "user_id", "updated"),
+    )
+
+
 class Plan(Base):
     __tablename__ = "plans"
     id = Column(Integer, primary_key=True)

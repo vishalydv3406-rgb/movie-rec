@@ -1,0 +1,400 @@
+"use strict";
+const el = id => document.getElementById(id);
+const labels = {films:"Film archive", cinema:"More movies", series:"Series", anime:"Anime", music:"Music", novels:"Novels"};
+const examples = {cinema:"Dune",series:"Dark",anime:"Naruto",music:"Adele",novels:"Dune"};
+const sources = {cinema:"Cinemeta",series:"TVmaze",anime:"Kitsu",music:"Apple",novels:"Open Library"};
+const input = el("search").elements.q;
+const key = item => item.kind + ":" + item.id;
+let kind="all", items=[], selected, page=0, browsingLibrary=false, registration=false;
+let sequence=0, busy=false, profile=null, renewal;
+let entries=new Map();
+const guestKey="matinee.guest.library.v1";
+const deviceOnly=document.body.dataset.device==="true";
+let vault=null;
+const storage = {
+  get(k){try{return localStorage.getItem(k)}catch{return null}},
+  set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}}
+};
+function guests(){
+  try{return new Map(JSON.parse(storage.get(guestKey)||"[]"))}catch{return new Map()}
+}
+entries=guests();
+
+// Device profiles never send credentials to the API. The key exists only in this tab.
+const utf8=new TextEncoder();
+async function lockRecords(info,records){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const bytes=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:utf8.encode(info.name)},
+      info.key,utf8.encode(JSON.stringify([...records])));
+  const next=JSON.stringify({iv:[...iv],salt:[...info.salt],data:[...new Uint8Array(bytes)]});
+  if(storage.get(info.name)!==info.version)throw new Error("Library changed in another tab. Sign in again.");
+  if(!storage.set(info.name,next))throw new Error("Browser storage unavailable or full.");
+  info.version=next;
+}
+async function unlockDevice({username,password}){
+  if(!crypto.subtle)throw new Error("Use HTTPS to unlock a device profile.");
+  const name="matinee.vault.v1."+username.toLowerCase();
+  const version=storage.get(name);
+  if(registration && version)throw new Error("That device profile already exists.");
+  if(!registration && !version)throw new Error("No such profile in this browser. Create one here first.");
+  const old=version?JSON.parse(version):null;
+  const salt=old?new Uint8Array(old.salt):crypto.getRandomValues(new Uint8Array(16));
+  const base=await crypto.subtle.importKey("raw",utf8.encode(password),"PBKDF2",false,["deriveKey"]);
+  const key=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",iterations:600000,salt},base,
+    {name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+  const info={name,key,salt,version};
+  let records=new Map();
+  if(old){
+    try{
+      const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(old.iv),additionalData:utf8.encode(name)},
+        key,new Uint8Array(old.data));
+      records=new Map(JSON.parse(new TextDecoder().decode(clear)));
+    }catch{throw new Error("Incorrect password or damaged profile.")}
+  }else await lockRecords(info,records);
+  vault=info;
+  entries=records;
+  profile=username;
+  el("login").textContent=username;
+}
+
+async function api(path,body,method=body?"POST":"GET",retry=true){
+  const response=await fetch("/api/v1/"+path,{
+    method, headers:{"X-Matinee":"browser","Content-Type":"application/json"},
+    body:body?JSON.stringify(body):undefined,cache:"no-store"
+  });
+  if(response.status===401 && retry && !path.startsWith("browser/") && !path.startsWith("auth/")){
+    renewal ??= api("browser/refresh",{}).finally(()=>{renewal=null});
+    await renewal;
+    return api(path,body,method,false);
+  }
+  if(!response.ok){
+    const msg={401:"Check your login or sign in again.",409:"This username is taken.",422:"Check the username and password requirements.",
+      429:"Too many requests. Try again shortly.",502:"This catalog is temporarily unavailable.",
+      503:"Account storage is unavailable. Guest saves still work on this device."};
+    const error=new Error(msg[response.status]||"Unable to complete this request.");
+    error.status=response.status;
+    throw error;
+  }
+  return response.json();
+}
+function film(row){
+  return {kind:"films",id:String(row.tmdb_id),title:row.title,subtitle:(row.release_date||"").slice(0,4),
+    poster:row.poster_url||"",rating:row.vote_average};
+}
+async function collect(path){
+  const all=[];
+  for(;;){
+    const data=await api(path+"?limit=100&offset="+all.length);
+    all.push(...data.items);
+    if(!data.more || !data.items.length)return all;
+  }
+}
+async function loadAccount(){
+  const me=await api("users/me");
+  const [ratings,saved,media]=await Promise.all([collect("ratings"),collect("watchlists"),collect("media")]);
+  const list=new Map(media.map(m=>[key(m),m]));
+  for(const row of ratings){
+    const item=film(row);
+    if(row.score)list.set(key(item),{...item,score:row.score});
+  }
+  for(const row of saved){
+    const item=film(row);
+    list.set(key(item),{...item,...list.get(key(item)),saved:true});
+  }
+  entries=list;
+  profile=me.username;
+  el("login").textContent=me.display_name;
+  storage.set("matinee.member","yes");
+}
+function authView(){
+  el("accountTitle").textContent=profile?"Signed in as "+profile:registration?"Create account":"Sign in";
+  el("submitAuth").textContent=registration?"Create account":"Sign in";
+  el("switch").textContent=registration?"Already registered? Sign in":"Create account";
+  el("credentials").elements.password.autocomplete=registration?"new-password":"current-password";
+  el("credentials").hidden=el("switch").hidden=!!profile;
+  el("logout").hidden=!profile;
+  el("message").textContent=profile?"Your library is private.":"Guest saves stay separate from your account.";
+  if(deviceOnly)el("message").textContent="Device profile · Your password unlocks this browser’s encrypted library. Reloading locks it. No sync or password recovery. Clearing site data deletes it.";
+}
+el("login").onclick=()=>{authView();el("account").showModal()};
+el("switch").onclick=()=>{registration=!registration;authView()};
+document.querySelectorAll(".close").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+el("account").onclose=()=>el("credentials").reset();
+el("credentials").onsubmit=async event=>{
+  event.preventDefault();
+  const data=Object.fromEntries(new FormData(event.target));
+  el("submitAuth").disabled=true;
+  try{
+    if(deviceOnly){
+      await unlockDevice(data);
+      el("account").close();
+      refresh();
+      return;
+    }
+    if(registration){
+      await api("auth/register",data);
+      registration=false;
+      authView();
+    }
+    await api("browser/login",data);
+    await loadAccount();
+    el("account").close();
+    refresh();
+  }catch(e){el("message").textContent=e.message}
+  finally{el("submitAuth").disabled=false}
+};
+el("logout").onclick=async()=>{
+  try{
+    if(!deviceOnly)await api("browser/logout",{});
+    storage.set("matinee.member","no");
+    location.replace("/");
+  }catch(e){el("message").textContent=e.message}
+};
+
+function node(tag,value,cls){
+  const n=document.createElement(tag);
+  n.textContent=value;
+  if(cls)n.className=cls;
+  return n;
+}
+function card(item,i){
+  const btn=node("button","","film "+item.kind);
+  const cover=node("div","","art");
+  cover.append(node("em",item.title));
+  if(item.poster && item.poster.startsWith("https://")){
+    const img=new Image();
+    img.alt=""; img.loading=i<4?"eager":"lazy"; img.decoding="async";
+    img.onerror=()=>img.remove();
+    img.src=item.poster; cover.append(img);
+  }
+  btn.append(cover,node("strong",item.title),
+    node("small",[item.approximate?"Close match":"",(kind==="all" || browsingLibrary)?labels[item.kind]:"",item.subtitle,item.rating?"★ "+Number(item.rating).toFixed(1)+"/10":""].filter(Boolean).join(" · ")),
+    node("span","","tag"));
+  btn.onclick=()=>openItem(item);
+  return btn;
+}
+function badges(){
+  Array.from(el("grid").children).forEach((btn,i)=>{
+    const tag=btn.querySelector(".tag");
+    if(!tag || !items[i])return;
+    const entry=entries.get(key(items[i]));
+    tag.textContent=[entry?.saved?"✓ Saved":"",entry?.score?"You "+entry.score+"/5":""].filter(Boolean).join(" · ");
+  });
+}
+function refresh(){
+  if(browsingLibrary){showLibrary();return}
+  badges();
+}
+function draw(){
+  el("grid").replaceChildren(...items.map(card));
+  badges();
+  el("surprise").hidden=!items.length;
+}
+function showLibrary(){
+  sequence++;
+  browsingLibrary=true;
+  items=[...entries.values()].reverse();
+  el("heading").textContent=profile?"My library":"Guest library";
+  el("note").textContent=(vault?"Encrypted device profile. ":profile?"Synced with your account. ":"Stored in this browser. ")+(items.length?"Saved and rated titles across all catalogs.":"Open a title to rate or save it.");
+  el("minimum").hidden=el("more").hidden=true;
+  draw();
+}
+el("library").onclick=showLibrary;
+
+function stars(){
+  const entry=entries.get(key(selected));
+  const rating=entry?.score||0;
+  el("stars").replaceChildren(...[1,2,3,4,5].map(value=>{
+    const b=node("button","★",value<=rating?"on":"");
+    b.setAttribute("aria-label",value===rating?"Clear rating":"Rate "+value+" out of 5");
+    b.onclick=()=>change({score:value===rating?null:value});
+    return b;
+  }));
+  el("score").textContent=rating?"Your rating · "+rating+"/5 · Tap again to clear":"Your rating · Select a star";
+  el("save").textContent=entry?.saved?"Remove from saved":"Save to library";
+}
+async function change(update){
+  if(busy)return;
+  busy=true;
+  const item=selected, id=key(item), old=entries.get(id);
+  const record={...item,saved:old?.saved||false,score:old?.score||null,...update};
+  el("saveStatus").textContent="Saving…";
+  try{
+    if(profile && !vault){
+      if(item.kind==="films"){
+        const movie_id=Number(item.id);
+        if("score" in update)await api("ratings",{movie_id,score:update.score});
+        else if(update.saved)await api("watchlists",{movie_id});
+        else await api("watchlists/"+movie_id,null,"DELETE");
+      }else{
+        const {kind,id,title,subtitle,poster,score,saved}=record;
+        await api("media",{kind,id,title,subtitle,poster,score,saved});
+      }
+    }
+    const next=new Map(entries);
+    if(record.saved || record.score)next.set(id,record);
+    else next.delete(id);
+    if(vault)await lockRecords(vault,next);
+    entries=next;
+    const persisted=!!profile || storage.set(guestKey,JSON.stringify([...entries]));
+    if(selected===item){
+      stars();
+      el("saveStatus").textContent=vault?"Device profile updated.":profile?"Account updated.":persisted?"Updated on this device.":"Available until you leave this page.";
+    }
+    refresh();
+  }catch(e){el("saveStatus").textContent=e.message}
+  finally{busy=false}
+}
+el("save").onclick=()=>change({saved:!entries.get(key(selected))?.saved});
+function openItem(item){
+  selected=item;
+  el("kind").textContent=labels[item.kind].toUpperCase();
+  el("title").textContent=item.title;
+  el("meta").textContent=[item.subtitle,item.rating?"Audience ★ "+item.rating+"/10":""].filter(Boolean).join(" · ");
+  el("saveStatus").textContent=profile?"Private to your account.":"Guest mode · Saved on this device.";
+  stars();
+  el("related").hidden=item.kind!=="films";
+  el("related").href="/?similar="+encodeURIComponent(item.id);
+  const suffix={music:"official music video",novels:"book review",anime:"anime official trailer",series:"TV series official trailer"}[item.kind]||"official trailer";
+  const link=el("play");
+  link.href="https://www.youtube.com/results?search_query="+encodeURIComponent([item.title,item.subtitle,suffix].join(" "));
+  link.textContent="Search YouTube · "+(item.kind==="music"?"Music video":item.kind==="novels"?"Book review":"Trailer");
+  function direct(url){
+    if(selected===item && /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(url)){
+      link.href=url; link.textContent="Watch trailer on YouTube ↗";
+    }
+  }
+  if(item.video)direct("https://www.youtube.com/watch?v="+item.video);
+  if(["films","cinema","series"].includes(item.kind)){
+    api("trailer/"+item.kind+"/"+encodeURIComponent(item.id)).then(async data=>{
+      if(data.video)direct("https://www.youtube.com/watch?v="+data.video);
+      else if(item.kind==="films"){
+        const response=await fetch("/movie/id/"+item.id);
+        if(response.ok)direct((await response.json()).trailer_url);
+      }
+    }).catch(()=>{});
+  }
+  el("detail").showModal();
+}
+el("surprise").onclick=()=>{if(items.length)openItem(items[Math.floor(Math.random()*items.length)])};
+
+let suggestTimer;
+input.oninput=()=>{
+  clearTimeout(suggestTimer);
+  const q=input.value.trim();
+  el("suggestions").replaceChildren();
+  if(q.length<2 || !["all","films"].includes(kind))return;
+  suggestTimer=setTimeout(async()=>{
+    try{
+      const data=await api("discover/films?limit=7&fuzzy=false&q="+encodeURIComponent(q));
+      if(input.value.trim()===q)el("suggestions").replaceChildren(...data.items.map(item=>new Option(item.subtitle,item.title)));
+    }catch{/* Suggestions are optional. */}
+  },230);
+};
+function fallback(q){
+  const link=node("a","Search the web ↗");
+  link.href="https://www.google.com/search?q="+encodeURIComponent(q);
+  link.target="_blank";
+  link.rel="noopener noreferrer";
+  el("note").append(" ",link);
+}
+async function acrossCatalogs(q,req){
+  const catalogs=Object.keys(labels);
+  let remaining=catalogs.length;
+  const failed=[], seen=new Set();
+  el("heading").textContent="Search results";
+  await Promise.all(catalogs.map(async source=>{
+    try{
+      const result=await api("discover/"+source+"?q="+encodeURIComponent(q));
+      if(sequence!==req)return;
+      for(const item of result.items.slice(0,8)){
+        const uid=["films","cinema"].includes(source)?item.title.toLowerCase()+"|"+item.subtitle:key(item);
+        if(seen.has(uid))continue;
+        seen.add(uid);
+        if(result.approximate)item.approximate=true;
+        el("grid").append(card(item,items.length));
+        items.push(item);
+      }
+      badges();
+    }catch{failed.push(labels[source])}
+    finally{
+      if(req===sequence){
+        remaining--;
+        el("surprise").hidden=!items.length;
+        el("note").textContent=remaining?"Searching "+remaining+" more catalogs…":
+          (items.length?items.length+" matches · Choose a catalog for more results.":"No matches. Try a shorter title.")+
+          (failed.length?" Unavailable · "+failed.join(", "):"");
+        if(!remaining)fallback(q);
+      }
+    }
+  }));
+}
+async function browse(more=false){
+  const req=++sequence;
+  const q=input.value.trim();
+  browsingLibrary=false;
+  if(!more){items=[];page=0;el("grid").replaceChildren()}
+  el("more").hidden=el("surprise").hidden=true;
+  el("minimum").hidden=kind!=="films" && (kind!=="all" || !!q);
+  el("heading").textContent=labels[kind]||"Audience favourites";
+  el("note").textContent="Searching…";
+  if(kind==="all" && q)return acrossCatalogs(q,req);
+  const catalog=kind==="all"?"films":kind;
+  if(!q && catalog!=="films"){
+    el("note").textContent="Search "+sources[kind]+" by title. ";
+    const sample=node("button","Try “"+examples[kind]+"”");
+    sample.onclick=()=>{input.value=examples[kind];browse()};
+    el("note").append(sample);
+    return;
+  }
+  try{
+    const params=new URLSearchParams({q});
+    if(catalog==="films"){params.set("offset",page);params.set("minimum",el("minimum").value)}
+    const data=await api("discover/"+catalog+"?"+params);
+    if(req!==sequence)return;
+    items.push(...data.items);
+    page=items.length;
+    el("note").textContent=page?("Showing "+page+" of "+data.total.toLocaleString()+" · "+(sources[kind]||"Archive")+" · Select a title to rate or save"):"No matches. Try another title or catalog.";
+    el("more").hidden=page>=data.total;
+    if(data.approximate)el("heading").textContent="Close matches";
+    if(!page && q)fallback(q);
+    draw();
+  }catch(error){
+    if(req===sequence){
+      el("note").textContent=error.message+" ";
+      const retry=node("button","Try again");
+      retry.onclick=()=>browse(more);
+      el("note").append(retry);
+    }
+  }
+}
+document.querySelectorAll("[data-kind]").forEach(button=>button.onclick=()=>{
+  kind=button.dataset.kind;
+  document.querySelectorAll("[data-kind]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+  input.placeholder=kind==="all"?"Search all catalogs…":"Search "+labels[kind].toLowerCase()+"…";
+  el("suggestions").replaceChildren();
+  browse();
+});
+el("search").onsubmit=event=>{event.preventDefault();browse()};
+el("more").onclick=()=>browse(true);
+el("minimum").onchange=()=>browse();
+for(const link of document.querySelectorAll("#grid .film")){
+  const item={kind:"films",id:link.dataset.id,title:link.querySelector("strong").textContent,
+    subtitle:Number(link.dataset.year)?link.dataset.year:"",poster:link.querySelector("img")?.src||"",rating:Number(link.dataset.rating)};
+  items.push(item);
+  link.firstElementChild.className="art";
+  link.querySelector("small").textContent=[item.subtitle,"★ "+item.rating+"/10"].filter(Boolean).join(" · ");
+  link.append(node("span","","tag"));
+  link.onclick=event=>{event.preventDefault();openItem(item)};
+}
+page=items.length;
+el("more").hidden=location.search.includes("similar=")||page<12;
+el("note").textContent="Select a title for ratings, trailers and similar films.";
+badges();
+window.addEventListener("pageshow",e=>{if(e.persisted && profile)location.reload()});
+if(!deviceOnly && storage.get("matinee.member")==="yes"){
+  loadAccount().then(refresh).catch(e=>{
+    el("note").textContent="Unable to restore your account. Sign in again. Guest mode is active.";
+    if(e.status===401)storage.set("matinee.member","no");
+  });
+}

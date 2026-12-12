@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Matinée · Discover</title>
+<link rel="preconnect" href="https://image.tmdb.org">
+<link rel="stylesheet" href="/assets/cinema.css">
+<script defer src="/assets/discover.js"></script>
+</head><body data-device="$device">
+<header><a href="/" class="brand">Matinée</a><button id="library">My library</button><button class="gold" id="login">Sign in</button></header>
+<main>
+<div class="hero"><small>DISCOVERY &nbsp; / &nbsp; $count ARCHIVE FILMS</small>
+<h1>What’s next?</h1>
+<nav aria-label="Choose a catalog">
+<button data-kind="all" aria-pressed="true">All</button><button data-kind="films">Film archive</button><button data-kind="cinema">More movies</button><button data-kind="series">Series</button><button data-kind="anime">Anime</button><button data-kind="music">Music</button><button data-kind="novels">Novels</button>
+</nav>
+<form id="search" action="/"><input type="search" name="q" aria-label="Search titles" list="suggestions" autocomplete="off" placeholder="Search movies, series, artists, anime and novels…" maxlength="120" value="$query"><datalist id="suggestions"></datalist><button class="gold">Search</button></form></div>
+<div class="bar"><h2 id="heading">$heading</h2>
+<select id="minimum" aria-label="Minimum audience rating"><option value="0">All ratings</option><option value="6">6+ stars</option><option value="7">7+ stars</option><option value="8">8+ stars</option></select>
+<button id="surprise">Surprise me</button></div>
+<p id="note" role="status"></p><section id="grid">$cards</section>
+<button id="more" hidden>Show more</button>
+</main>
+<dialog id="account"><button class="close" aria-label="Close">×</button><h2 id="accountTitle">Sign in</h2>
+<form id="credentials" method="post"><label>Username<input name="username" required autocomplete="username" pattern="[A-Za-z0-9_.\-]{3,40}" maxlength="40"></label>
+<label>Password<input type="password" name="password" required minlength="12" maxlength="128" autocomplete="current-password"></label>
+<small>Use 3–40 letters, numbers, dots, underscores or hyphens for the username. Pick a varied password of at least 12 characters.</small>
+<button class="gold" id="submitAuth">Sign in</button></form><button id="switch">Create account</button>
+<button id="logout" hidden>Sign out</button><p id="message" role="status"></p></dialog>
+<dialog id="detail"><button class="close" aria-label="Close">×</button><small id="kind"></small><h2 id="title"></h2><p id="meta"></p>
+<div id="stars" role="group" aria-label="Rate out of five"></div><small id="score"></small>
+<p id="saveStatus" role="status"></p><div class="actions"><button id="save" class="gold">Save</button><a id="play" target="_blank" rel="noopener noreferrer">YouTube</a><a id="related">Find similar</a></div></dialog>
+<footer>Matinée &nbsp; · &nbsp; <a href="/docs">API docs</a> &nbsp; · &nbsp; Data from <a href="https://www.tvmaze.com/api">TVmaze (CC BY-SA)</a>, <a href="https://kitsu.app">Kitsu</a>, <a href="https://openlibrary.org">Open Library</a>, Cinemeta, Apple and TMDB</footer>
+</body></html>

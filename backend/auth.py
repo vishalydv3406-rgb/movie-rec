@@ -79,6 +79,8 @@ def current_user(
     auth: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: Session = Depends(session),
 ) -> User:
+    if not auth and request.headers.get("x-matinee") == "browser" and request.cookies.get("matinee_access"):
+        auth = HTTPAuthorizationCredentials(scheme="Bearer", credentials=request.cookies["matinee_access"])
     if not auth:
         raise denied()
     try:

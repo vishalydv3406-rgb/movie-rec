@@ -2,7 +2,7 @@
 
 [Full-resolution PNG](database.png) · [Zoomable SVG](database.svg) · [SQLAlchemy models](../backend/db.py) · [Alembic migration](../migrations/versions/862ccac105d3_relational_application_schema.py)
 
-![Matinée entity relationship diagram showing 12 tables and 14 foreign keys](database.png)
+![Matinée entity relationship diagram showing 13 tables and 15 foreign keys](database.png)
 
 ## How to read the schema
 
@@ -15,6 +15,7 @@ A film can belong to several genres and a viewer can interact with many films. T
 | `preferences` | `user_id` | At most one row per user, created during registration. Stores genre choices, runtime, rating, years, discovery mode and consent |
 | `movies` | `id` | Stable TMDB identifier, title and optional metadata. The audience rating is separate from personal scores |
 | `genres` | `id` | One unique name per genre |
+| `media_entries` | `user_id, kind, external_id` | Saved titles and personal ratings in additional catalogs, with a display snapshot and owner foreign key |
 | `movie_genres` | `movie_id, genre_id` | Many-to-many join that prevents duplicate genre assignments |
 | `ratings` | `user_id, movie_id` | Optional 1–5 score, optional love or pass reaction and a favourite flag |
 | `reviews` | `user_id, movie_id` | One editable private review per viewer and film |
@@ -35,4 +36,4 @@ A film can belong to several genres and a viewer can interact with many films. T
 
 The catalog indexes title, year, audience rating and collection. The genre join has a reverse index for finding films by genre. Ratings have a movie-first index for collaborative queries. Watchlists and history use owner and update time for recent activity. Session expiry and log creation indexes support scheduled cleanup. Time fields store Unix seconds.
 
-This diagram represents migration `862ccac105d3`. To check schema drift against a configured database, run `python -m alembic check` after applying migrations.
+This diagram represents migration [961d3287a46f](../migrations/versions/961d3287a46f_media_entries.py). To check schema drift against a configured database, run `python -m alembic check` after applying migrations.

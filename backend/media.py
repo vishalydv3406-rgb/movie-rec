@@ -1,0 +1,369 @@
+"""On-demand public searches and private browser library."""
+
+import gzip
+import json
+import os
+import re
+import unicodedata
+from difflib import SequenceMatcher
+from functools import lru_cache
+from heapq import nlargest
+from pathlib import Path
+from typing import Literal
+from urllib.parse import quote, urlparse
+
+import httpx
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from pydantic import Field
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from starlette.concurrency import run_in_threadpool
+
+from . import auth, cache
+from .archive_page import searchable
+from .db import MediaEntry, now
+from .library import DB, Limit, Offset, Owner
+
+router = APIRouter(tags=["Discovery"])
+External = Literal["series", "music", "anime", "novels", "cinema"]
+SOURCES = {
+    "series": "https://api.tvmaze.com/search/shows",
+    "anime": "https://kitsu.app/api/edge/anime",
+    "novels": "https://openlibrary.org/search.json",
+    "music": "https://itunes.apple.com/search",
+    "cinema": "https://v3-cinemeta.strem.io/catalog/movie/top/search=",
+}
+
+
+def image_url(value):
+    try:
+        u = urlparse(value or "")
+        host = u.hostname or ""
+        if u.scheme == "https" and any(
+            host == domain or host.endswith("." + domain)
+            for domain in ("tvmaze.com", "kitsu.app", "mzstatic.com", "openlibrary.org", "metahub.space")
+        ):
+            return value
+    except ValueError:
+        pass
+    return ""
+
+
+def parse(kind, data):
+    results = []
+
+    def add(identifier, title, subtitle, poster, rating=None, video=None):
+        identifier = str(identifier or "").split("/")[-1]
+        if not title or not re.fullmatch(r"[\w-]{1,64}", identifier):
+            return
+        results.append(
+            dict(
+                kind=kind,
+                id=identifier,
+                title=title[:500],
+                subtitle=str(subtitle or "")[:320],
+                poster=image_url(poster)[:1024],
+                rating=rating,
+                video=video if video and re.fullmatch(r"[\w-]{11}", video) else None,
+            )
+        )
+
+    if kind == "series":
+        for hit in data:
+            s = hit["show"]
+            add(
+                (s.get("externals") or {}).get("imdb") or s["id"],
+                s["name"],
+                (s.get("premiered") or "")[:4],
+                (s.get("image") or {}).get("medium"),
+                s.get("rating", {}).get("average"),
+            )
+    elif kind == "cinema":
+        for film in data["metas"]:
+            add(film["id"], film["name"], film.get("releaseInfo"), film.get("poster"), film.get("imdbRating"))
+    elif kind == "anime":
+        for row in data["data"]:
+            a = row["attributes"]
+            if a.get("nsfw") or a.get("ageRating") == "R18":
+                continue
+            add(
+                row["id"],
+                a["canonicalTitle"],
+                (a.get("startDate") or "")[:4],
+                (a.get("posterImage") or {}).get("medium"),
+                round(float(a["averageRating"]) / 10, 1) if a.get("averageRating") else None,
+                a.get("youtubeVideoId"),
+            )
+    elif kind == "novels":
+        for b in data["docs"]:
+            author = ", ".join((b.get("author_name") or [])[:2])
+            add(
+                b["key"],
+                b.get("title"),
+                author or b.get("first_publish_year"),
+                f"https://covers.openlibrary.org/b/id/{b['cover_i']}-M.jpg?default=false"
+                if b.get("cover_i")
+                else "",
+            )
+    else:
+        for item in data["results"]:
+            if item.get("trackExplicitness") == "explicit":
+                continue
+            add(
+                item.get("trackId"),
+                item.get("trackName"),
+                item.get("artistName") if kind == "music" else (item.get("releaseDate") or "")[:4],
+                (item.get("artworkUrl100") or "").replace("100x100bb", "300x300bb"),
+            )
+    return results
+
+
+def normalize_title(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", text.casefold()) if c.isalnum())
+
+
+@lru_cache(maxsize=1)
+def title_index():
+    return [(normalize_title(title), film) for title, film in searchable()[1]]
+
+
+def close_titles(term, rows):
+    """Bound fuzzy work to a short list of titles with common character pairs."""
+    pairs = set(zip(term, term[1:], strict=False))
+
+    def hits(title):
+        return sum(pair in pairs for pair in zip(title, title[1:], strict=False))
+
+    candidates = nlargest(
+        60,
+        ((title, film) for title, film in rows if abs(len(title) - len(term)) <= max(2, len(term) // 3)),
+        key=lambda row: hits(row[0]),
+    )
+    matcher = SequenceMatcher(None, "", term, autojunk=False)
+    ranked = []
+    for title, film in candidates:
+        matcher.set_seq1(title)
+        score = matcher.ratio()
+        if score >= 0.76:
+            ranked.append((score, film))
+    return [f for _, f in sorted(ranked, key=lambda pair: pair[0], reverse=True)[:8]]
+
+
+@router.get("/discover/films")
+def films(
+    q: str = Query("", max_length=160),
+    offset: Offset = 0,
+    limit: Limit = 24,
+    minimum: float = Query(0, ge=0, le=10),
+    fuzzy: bool = True,
+):
+    term = normalize_title(q)
+    titles = title_index()
+    if q.strip() and not term:
+        titles = searchable()[1]
+        term = q.strip().casefold()
+    exact = []
+    prefix = []
+    rest = []
+    for title, f in titles:
+        if f.rating >= minimum and term in title:
+            (exact if title == term else prefix if title.startswith(term) else rest).append(f)
+    rows = exact + prefix + rest
+    approximate = False
+    if not rows and fuzzy and 4 <= len(term) <= 48:
+        rows = close_titles(term, ((title, f) for title, f in titles if f.rating >= minimum))
+        approximate = bool(rows)
+    return {
+        "approximate": approximate,
+        "total": len(rows),
+        "items": [
+            dict(
+                kind="films",
+                id=str(f.id),
+                title=f.title,
+                subtitle=str(f.year or ""),
+                rating=f.rating,
+                poster=f"https://image.tmdb.org/t/p/w185/{f.poster}" if f.poster else "",
+            )
+            for f in rows[offset : offset + limit]
+        ],
+    }
+
+
+@router.get("/discover/{kind}")
+async def discover_external(kind: External, q: str = Query(min_length=1, max_length=120, pattern=r"\S")):
+    q = q.strip()
+    params = {"q": q}
+    url = SOURCES[kind]
+    if kind == "anime":
+        params = {"filter[text]": q, "page[limit]": 20}
+    elif kind == "cinema":
+        url += quote(q, safe="") + ".json"
+        params = {}
+    elif kind == "novels":
+        params = dict(
+            q=f"({q}) AND subject:fiction",
+            fields="key,title,author_name,first_publish_year,cover_i",
+            limit=48,
+        )
+    elif kind == "music":
+        params = dict(term=q, entity="song", limit=48, explicit="No")
+    name = cache.key("discovery", kind, q.casefold())
+    result = await run_in_threadpool(cache.read, name)
+    if result is None:
+        try:
+            async with httpx.AsyncClient(
+                timeout=7,
+                headers={"User-Agent": "Matinee/2.0 (https://github.com/vishalydv3406-rgb/movie-rec)"},
+            ) as client:
+                res = await client.get(url, params=params)
+                res.raise_for_status()
+                result = parse(kind, res.json())
+        except (httpx.HTTPError, TypeError, KeyError, ValueError, AttributeError):
+            raise HTTPException(502, "Catalog temporarily unavailable") from None
+        await run_in_threadpool(cache.write, name, result, 900)
+    return {"items": result, "total": len(result)}
+
+
+@lru_cache(maxsize=1)
+def imdb_ids():
+    with gzip.open(Path(__file__).with_name("imdb.json.gz")) as stream:
+        return json.load(stream)
+
+
+@router.get("/trailer/{kind}/{identifier}")
+async def trailer(kind: Literal["films", "series", "cinema"], identifier: str):
+    imdb = imdb_ids().get(identifier, "") if kind == "films" else identifier
+    if not re.fullmatch(r"tt[0-9]{6,12}", imdb):
+        return {"video": None}
+    media_type = "series" if kind == "series" else "movie"
+    name = cache.key("trailer", media_type, imdb)
+    hit = await run_in_threadpool(cache.read, name)
+    if hit is not None:
+        return hit
+    try:
+        async with httpx.AsyncClient(timeout=5) as client:
+            response = await client.get(f"https://v3-cinemeta.strem.io/meta/{media_type}/{imdb}.json")
+            response.raise_for_status()
+            meta = response.json()["meta"]
+            ids = [row.get("source") for row in meta.get("trailers", []) if row.get("type") == "Trailer"]
+            ids.extend(row.get("ytId") for row in meta.get("trailerStreams", []))
+            result = {"video": next((v for v in ids if v and re.fullmatch(r"[\w-]{11}", v)), None)}
+    except (httpx.HTTPError, TypeError, KeyError, ValueError, AttributeError):
+        return {"video": None}
+    await run_in_threadpool(cache.write, name, result, 86400)
+    return result
+
+
+class Entry(auth.Payload):
+    kind: External
+    id: str = Field(pattern=r"^[\w-]{1,64}$")
+    title: str = Field(min_length=1, max_length=500)
+    subtitle: str = Field("", max_length=320)
+    poster: str = Field("", max_length=1024)
+    score: int | None = Field(None, ge=1, le=5)
+    saved: bool
+
+
+@router.post("/media")
+def update_entry(body: Entry, db: DB, user: Owner):
+    if body.poster and not image_url(body.poster):
+        raise HTTPException(422, "Unknown image host")
+    identity = (user.id, body.kind, body.id)
+    if not body.saved and not body.score:
+        row = db.get(MediaEntry, identity)
+        if row:
+            db.delete(row)
+    else:
+        values = body.model_dump(exclude={"id", "kind"})
+        values["updated"] = now()
+        insert = pg_insert if db.bind.dialect.name == "postgresql" else sqlite_insert
+        stmt = insert(MediaEntry).values(user_id=user.id, kind=body.kind, external_id=body.id, **values)
+        db.execute(stmt.on_conflict_do_update(index_elements=["user_id", "kind", "external_id"], set_=values))
+    db.commit()
+    return body
+
+
+@router.get("/media")
+def media_entries(db: DB, user: Owner, limit: Limit = 50, offset: Offset = 0):
+    rows = db.scalars(
+        select(MediaEntry)
+        .where(MediaEntry.user_id == user.id)
+        .order_by(MediaEntry.updated.desc(), MediaEntry.kind, MediaEntry.external_id)
+        .limit(limit + 1)
+        .offset(offset)
+    ).all()
+    return {
+        "more": len(rows) > limit,
+        "items": [
+            Entry(
+                id=r.external_id,
+                kind=r.kind,
+                title=r.title,
+                poster=r.poster,
+                subtitle=r.subtitle,
+                saved=r.saved,
+                score=r.score,
+            )
+            for r in rows[:limit]
+        ],
+    }
+
+
+def browser_only(request):
+    if (
+        request.headers.get("x-matinee") != "browser"
+        or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"
+    ):
+        raise HTTPException(403, "Same-origin browser required")
+
+
+def set_tokens(response, tokens, request):
+    secure = (
+        request.url.scheme == "https"
+        or bool(os.getenv("VERCEL"))
+        or os.getenv("APP_ENV") == "production"
+        and request.url.hostname not in ("localhost", "127.0.0.1")
+    )
+    for name, value, ttl in [
+        ("access", tokens.access_token, 900),
+        ("refresh", tokens.refresh_token, 2592000),
+    ]:
+        response.set_cookie(
+            "matinee_" + name,
+            value,
+            httponly=True,
+            samesite="strict",
+            secure=secure,
+            path="/api/v1/" if name == "access" else "/api/v1/browser/",
+            max_age=ttl,
+        )
+    return {"authenticated": True}
+
+
+@router.post("/browser/login")
+def sign_in(body: auth.Credentials, request: Request, response: Response, db: DB):
+    browser_only(request)
+    return set_tokens(response, auth.login(body, request, db), request)
+
+
+@router.post("/browser/refresh")
+def renew(request: Request, response: Response, db: DB):
+    browser_only(request)
+    token = request.cookies.get("matinee_refresh", "")
+    if not 32 <= len(token) <= 128:
+        raise auth.denied()
+    return set_tokens(response, auth.rotate(auth.Refresh(refresh_token=token), request, db), request)
+
+
+@router.post("/browser/logout")
+def sign_out(request: Request, response: Response, db: DB):
+    browser_only(request)
+    token = request.cookies.get("matinee_refresh")
+    if token:
+        db.query(auth.Login).filter_by(refresh_hash=auth.digest(token)).delete()
+        db.commit()
+    response.delete_cookie("matinee_access", path="/api/v1/")
+    response.delete_cookie("matinee_refresh", path="/api/v1/browser/")
+    return {"logged_out": True}

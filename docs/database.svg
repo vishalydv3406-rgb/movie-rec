@@ -4,7 +4,7 @@
 <path d="M296 44V94" stroke="#41515a" fill="none" stroke-width="2" stroke-linejoin="round"/>
 <text x="330" y="81" font-size="39" fill="#fbf1dc" font-weight="600" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Database design</text>
 <text x="1810" y="56" font-size="16" fill="#aabbbf" font-weight="600" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" letter-spacing="2">POSTGRESQL   /   ENTITY–RELATIONSHIP DIAGRAM</text>
-<text x="1810" y="89" font-size="21" fill="#fbf1dc" font-weight="500" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >12 tables     ·     14 foreign keys     ·     Matinée 2.0</text>
+<text x="1810" y="89" font-size="21" fill="#fbf1dc" font-weight="500" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >13 tables     ·     15 foreign keys     ·     Matinée 2.0</text>
 <path d="M50 117H1810" stroke="#33424b" fill="none" stroke-width="2" stroke-linejoin="round"/>
 <text x="50" y="158" font-size="16" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" letter-spacing="2">01    ACCOUNT DATA</text>
 <text x="520" y="158" font-size="16" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" letter-spacing="2">02    IDENTITY</text>
@@ -282,6 +282,45 @@
 <text x="1474" y="1114" font-size="14" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >UQ</text>
 <text x="1537" y="1114" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >name</text>
 <text x="1796" y="1114" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(100)</text>
+<rect x="520" y="825" width="350" height="337" rx="12" fill="#1b2831" stroke="#41515a"/>
+<rect x="521" y="826" width="348" height="47" rx="11" fill="#41362a" stroke="none"/>
+<rect x="521" y="861" width="348" height="12" rx="0" fill="#41362a" stroke="none"/>
+<text x="536" y="857" font-size="22" fill="#ffcc78" font-weight="700" font-family="Consolas,monospace" text-anchor="start" >media_entries</text>
+<text x="534" y="898" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="597" y="898" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >user_id</text>
+<text x="856" y="898" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
+<path d="M534 908h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="534" y="929" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK</text>
+<text x="597" y="929" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >kind</text>
+<text x="856" y="929" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(16)</text>
+<path d="M534 939h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="534" y="960" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK</text>
+<text x="597" y="960" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >external_id</text>
+<text x="856" y="960" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(64)</text>
+<path d="M534 970h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="534" y="991" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="597" y="991" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >title</text>
+<text x="856" y="991" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(500)</text>
+<path d="M534 1001h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="534" y="1022" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="597" y="1022" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >subtitle</text>
+<text x="856" y="1022" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(320)</text>
+<path d="M534 1032h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="534" y="1053" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="597" y="1053" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >poster</text>
+<text x="856" y="1053" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >varchar(1024)</text>
+<path d="M534 1063h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="534" y="1084" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="597" y="1084" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >score</text>
+<text x="856" y="1084" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer ?</text>
+<path d="M534 1094h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="534" y="1115" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="597" y="1115" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >saved</text>
+<text x="856" y="1115" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >boolean</text>
+<path d="M534 1125h322" stroke="#2c3c46" fill="none" stroke-width="1" stroke-linejoin="round"/>
+<text x="534" y="1146" font-size="14" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" ></text>
+<text x="597" y="1146" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Consolas,monospace" text-anchor="start" >updated</text>
+<text x="856" y="1146" font-size="15" fill="#aabbbf" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="end" >integer</text>
 <path d="M520 526H483V253H400" stroke="#ffcc78" fill="none" stroke-width="2" stroke-linejoin="round"/>
 <circle cx="520" cy="526" r="5" fill="#ffcc78"/>
 <text x="506" y="517" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" >1</text>
@@ -338,15 +377,19 @@
 <circle cx="1635" cy="1010" r="5" fill="#9fbcff"/>
 <text x="1647" y="995" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >1</text>
 <text x="1647" y="944" font-size="15" fill="#9fbcff" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >0..N</text>
-<text x="520" y="854" font-size="15" fill="#aabbbf" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" letter-spacing="2">READING THE DIAGRAM</text>
-<text x="520" y="900" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >1</text>
-<text x="605" y="900" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Exactly one</text>
-<text x="520" y="940" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >0..1</text>
-<text x="605" y="940" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Zero or one</text>
-<text x="520" y="980" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >0..N</text>
-<text x="605" y="980" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Zero or more</text>
-<text x="520" y="1020" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
-<text x="605" y="1020" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Primary and foreign key</text>
+<path d="M695 736V825" stroke="#ffcc78" fill="none" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="695" cy="736" r="5" fill="#ffcc78"/>
+<text x="708" y="759" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >1</text>
+<text x="708" y="814" font-size="15" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >0..N</text>
+<text x="520" y="237" font-size="15" fill="#aabbbf" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" letter-spacing="2">READING THE DIAGRAM</text>
+<text x="520" y="286" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >1</text>
+<text x="605" y="286" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Exactly one</text>
+<text x="520" y="326" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >0..1</text>
+<text x="605" y="326" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Zero or one</text>
+<text x="520" y="366" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >0..N</text>
+<text x="605" y="366" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Zero or more</text>
+<text x="520" y="406" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK·FK</text>
+<text x="605" y="406" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Primary and foreign key</text>
 <path d="M50 1195H1810" stroke="#33424b" fill="none" stroke-width="2" stroke-linejoin="round"/>
 <text x="50" y="1245" font-size="18" fill="#ffcc78" font-weight="700" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >PK</text>
 <text x="94" y="1245" font-size="18" fill="#fbf1dc" font-weight="400" font-family="Segoe UI,Arial,sans-serif" text-anchor="start" >Primary key</text>
