@@ -1,5 +1,6 @@
 .env
 .venv
+.vercel/
 __pycache__
 .uv-cache/
 .pytest_cache/

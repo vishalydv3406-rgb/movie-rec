@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import auth, library, live, monitor, planning, recommend
+from . import archive_page, auth, library, live, monitor, planning, recommend
 from .db import Movie, database_url, make_engine
 
 log = logging.getLogger("matinee")
@@ -114,4 +114,5 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
     app.include_router(recommend.router)
     app.include_router(monitor.router)
     app.include_router(planning.router)
+    app.include_router(archive_page.router)
     return app

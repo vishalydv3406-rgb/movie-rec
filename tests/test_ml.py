@@ -33,6 +33,9 @@ def test_ranker(monkeypatch):
 
 
 def test_endpoints(client):
+    assert "Toy Story" in client.get("/", params={"q": "Toy Story"}).text
+    assert "More like Toy Story" in client.get("/?similar=862").text
+    assert "<script>" not in client.get("/", params={"q": "<script>"}).text
     h = headers(signup(client))
     assert client.get("/recommend/tfidf", params={"title": "Toy Story"}).json()[0]["score"] > 0
     assert client.get("/api/v1/recommendations/similar/862").json()["items"][0]["tmdb_id"] != 862
