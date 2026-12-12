@@ -53,7 +53,7 @@ def image_url(value):
 def parse(kind, data):
     results = []
 
-    def add(identifier, title, subtitle, poster, rating=None, video=None):
+    def add(identifier, title, subtitle, poster, rating=None, video=None, minutes=None, genres=None):
         identifier = str(identifier or "").split("/")[-1]
         if not title or not re.fullmatch(r"[\w-]{1,64}", identifier):
             return
@@ -65,6 +65,8 @@ def parse(kind, data):
                 subtitle=str(subtitle or "")[:320],
                 poster=image_url(poster)[:1024],
                 rating=rating,
+                minutes=minutes,
+                genres=genres or [],
                 video=video if video and re.fullmatch(r"[\w-]{11}", video) else None,
             )
         )
@@ -78,6 +80,8 @@ def parse(kind, data):
                 (s.get("premiered") or "")[:4],
                 (s.get("image") or {}).get("medium"),
                 s.get("rating", {}).get("average"),
+                minutes=s.get("averageRuntime") or s.get("runtime"),
+                genres=s.get("genres"),
             )
     elif kind == "cinema":
         for film in data["metas"]:
@@ -94,6 +98,7 @@ def parse(kind, data):
                 (a.get("posterImage") or {}).get("medium"),
                 round(float(a["averageRating"]) / 10, 1) if a.get("averageRating") else None,
                 a.get("youtubeVideoId"),
+                minutes=a.get("episodeLength"),
             )
     elif kind == "novels":
         for b in data["docs"]:
@@ -115,6 +120,8 @@ def parse(kind, data):
                 item.get("trackName"),
                 item.get("artistName") if kind == "music" else (item.get("releaseDate") or "")[:4],
                 (item.get("artworkUrl100") or "").replace("100x100bb", "300x300bb"),
+                minutes=round(item["trackTimeMillis"] / 60000, 1) if item.get("trackTimeMillis") else None,
+                genres=[item["primaryGenreName"]] if item.get("primaryGenreName") else [],
             )
     return results
 
@@ -215,7 +222,9 @@ async def discover_external(kind: External, q: str = Query(min_length=1, max_len
         try:
             async with httpx.AsyncClient(
                 timeout=7,
-                headers={"User-Agent": "Matinee/2.0 (https://github.com/vishalydv3406-rgb/movie-rec)"},
+                headers={
+                    "User-Agent": "VishalRangmanch/3.0 (https://github.com/vishalydv3406-rgb/movie-rec)"
+                },
             ) as client:
                 res = await client.get(url, params=params)
                 res.raise_for_status()
@@ -250,6 +259,12 @@ async def trailer(kind: Literal["films", "series", "cinema"], identifier: str):
             ids = [row.get("source") for row in meta.get("trailers", []) if row.get("type") == "Trailer"]
             ids.extend(row.get("ytId") for row in meta.get("trailerStreams", []))
             result = {"video": next((v for v in ids if v and re.fullmatch(r"[\w-]{11}", v)), None)}
+            for field in ("director", "cast", "genres", "runtime", "country"):
+                value = meta.get(field)
+                if isinstance(value, list):
+                    result[field] = ", ".join(str(v) for v in value[:4])
+                elif isinstance(value, str):
+                    result[field] = value[:200]
     except (httpx.HTTPError, TypeError, KeyError, ValueError, AttributeError):
         return {"video": None}
     await run_in_threadpool(cache.write, name, result, 86400)

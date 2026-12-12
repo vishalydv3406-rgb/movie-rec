@@ -13,12 +13,12 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import archive_page, auth, library, live, media, monitor, planning, recommend
+from . import archive_page, auth, discovery, library, live, media, monitor, planning, recommend
 from .db import Movie, database_url, make_engine
 
 log = logging.getLogger("matinee")
@@ -28,7 +28,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
     load_dotenv()
-    app = FastAPI(title="Matinée", version="2.0")
+    app = FastAPI(title="Vishal Rangmanch", version="3.0")
     secret = secret or os.getenv("JWT_SECRET")
     if not secret and os.getenv("APP_ENV") != "production":
         secret = secrets.token_urlsafe(48)
@@ -130,6 +130,12 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
     app.include_router(monitor.router)
     app.include_router(planning.router)
     app.include_router(archive_page.router)
+    app.include_router(discovery.router)
+
+    @app.get("/sw.js", include_in_schema=False)
+    def worker():
+        return FileResponse(Path(__file__).with_name("sw.js"), media_type="application/javascript")
+
     app.mount("/assets", StaticFiles(directory=Path(__file__).with_name("assets")), name="web-assets")
     app.include_router(media.router, prefix="/api/v1")
     return app

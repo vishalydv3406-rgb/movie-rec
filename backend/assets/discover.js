@@ -19,13 +19,18 @@ function guests(){
   try{return new Map(JSON.parse(storage.get(guestKey)||"[]"))}catch{return new Map()}
 }
 entries=guests();
+let journal=readJournal();
+function readJournal(){
+  try{return new Map(JSON.parse(storage.get("rangmanch.journal."+(profile?"user."+profile:"guest"))||"[]"))}
+  catch{return new Map()}
+}
 
 // Device profiles never send credentials to the API. The key exists only in this tab.
 const utf8=new TextEncoder();
-async function lockRecords(info,records){
+async function lockRecords(info,records,history=journal){
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const bytes=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:utf8.encode(info.name)},
-      info.key,utf8.encode(JSON.stringify([...records])));
+      info.key,utf8.encode(JSON.stringify({records:[...records],journal:[...history]})));
   const next=JSON.stringify({iv:[...iv],salt:[...info.salt],data:[...new Uint8Array(bytes)]});
   if(storage.get(info.name)!==info.version)throw new Error("Library changed in another tab. Sign in again.");
   if(!storage.set(info.name,next))throw new Error("Browser storage unavailable or full.");
@@ -44,13 +49,17 @@ async function unlockDevice({username,password}){
     {name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
   const info={name,key,salt,version};
   let records=new Map();
+  let history=new Map();
   if(old){
     try{
       const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(old.iv),additionalData:utf8.encode(name)},
         key,new Uint8Array(old.data));
-      records=new Map(JSON.parse(new TextDecoder().decode(clear)));
+      const data=JSON.parse(new TextDecoder().decode(clear));
+      records=new Map(data.records||data);
+      history=new Map(data.journal||[]);
     }catch{throw new Error("Incorrect password or damaged profile.")}
-  }else await lockRecords(info,records);
+  }else await lockRecords(info,records,history);
+  journal=history;
   vault=info;
   entries=records;
   profile=username;
@@ -103,6 +112,7 @@ async function loadAccount(){
   }
   entries=list;
   profile=me.username;
+  journal=readJournal();
   el("login").textContent=me.display_name;
   storage.set("matinee.member","yes");
 }
@@ -171,6 +181,7 @@ function card(item,i){
     node("small",[item.approximate?"Close match":"",(kind==="all" || browsingLibrary)?labels[item.kind]:"",item.subtitle,item.rating?"★ "+Number(item.rating).toFixed(1)+"/10":""].filter(Boolean).join(" · ")),
     node("span","","tag"));
   btn.onclick=()=>openItem(item);
+  if(item.why)btn.append(node("small",item.why,"why"));
   return btn;
 }
 function badges(){
@@ -191,6 +202,7 @@ function draw(){
   el("surprise").hidden=!items.length;
 }
 function showLibrary(){
+  el("connections").replaceChildren();
   sequence++;
   browsingLibrary=true;
   items=[...entries.values()].reverse();
@@ -218,6 +230,7 @@ async function change(update){
   busy=true;
   const item=selected, id=key(item), old=entries.get(id);
   const record={...item,saved:old?.saved||false,score:old?.score||null,...update};
+  delete record.why;
   el("saveStatus").textContent="Saving…";
   try{
     if(profile && !vault){
@@ -248,6 +261,7 @@ async function change(update){
 el("save").onclick=()=>change({saved:!entries.get(key(selected))?.saved});
 function openItem(item){
   selected=item;
+  enhanceDetail(item);
   el("kind").textContent=labels[item.kind].toUpperCase();
   el("title").textContent=item.title;
   el("meta").textContent=[item.subtitle,item.rating?"Audience ★ "+item.rating+"/10":""].filter(Boolean).join(" · ");
@@ -262,11 +276,13 @@ function openItem(item){
   function direct(url){
     if(selected===item && /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(url)){
       link.href=url; link.textContent="Watch trailer on YouTube ↗";
+      embedTrailer(url.slice(-11));
     }
   }
   if(item.video)direct("https://www.youtube.com/watch?v="+item.video);
   if(["films","cinema","series"].includes(item.kind)){
     api("trailer/"+item.kind+"/"+encodeURIComponent(item.id)).then(async data=>{
+      if(selected===item)showCredits(item,data);
       if(data.video)direct("https://www.youtube.com/watch?v="+data.video);
       else if(item.kind==="films"){
         const response=await fetch("/movie/id/"+item.id);
@@ -275,6 +291,7 @@ function openItem(item){
     }).catch(()=>{});
   }
   el("detail").showModal();
+  el("detail").scrollTop=0;
 }
 el("surprise").onclick=()=>{if(items.length)openItem(items[Math.floor(Math.random()*items.length)])};
 
@@ -287,7 +304,10 @@ input.oninput=()=>{
   suggestTimer=setTimeout(async()=>{
     try{
       const data=await api("discover/films?limit=7&fuzzy=false&q="+encodeURIComponent(q));
-      if(input.value.trim()===q)el("suggestions").replaceChildren(...data.items.map(item=>new Option(item.subtitle,item.title)));
+      if(input.value.trim()===q && document.activeElement===input)
+        el("suggestions").replaceChildren(...data.items.map(item=>action(item.title+" · "+item.subtitle,()=>{
+          input.value=item.title;el("suggestions").replaceChildren();openItem(item);
+        },item.poster)));
     }catch{/* Suggestions are optional. */}
   },230);
 };
@@ -330,6 +350,11 @@ async function acrossCatalogs(q,req){
   }));
 }
 async function browse(more=false){
+  el("connections").replaceChildren();
+  clearTimeout(suggestTimer);
+  el("suggestions").replaceChildren();
+  if(!more && kind==="all" && /\b((under|within|less than)\s+\d|movies like |similar to |i just watched |recommend me |mind.bending movies)/i.test(input.value))
+    return recommend({query:input.value});
   const req=++sequence;
   const q=input.value.trim();
   browsingLibrary=false;

@@ -1,4 +1,4 @@
-name: Matinee checks
+name: Vishal Rangmanch checks
 on:
   push:
     branches: [main]
@@ -21,7 +21,7 @@ jobs:
           python -m venv .venv
           source .venv/bin/activate
           uv sync --active --no-dev --link-mode hardlink --locked --no-editable
-          python -c "from main import app; assert app.title == 'Matinée'"
+          python -c "from main import app; assert app.title == 'Vishal Rangmanch'"
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 25

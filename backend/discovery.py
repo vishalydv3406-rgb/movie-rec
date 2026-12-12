@@ -1,0 +1,362 @@
+"""Archive-only natural language discovery with low-rank semantic vectors."""
+
+import gzip
+import json
+import re
+from collections import Counter
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException
+from pydantic import Field
+
+from .archive_page import searchable
+from .auth import Payload
+
+router = APIRouter(prefix="/api/v1/explore", tags=["Rangmanch"])
+ROOT = Path(__file__).parent
+MOODS = {
+    "Feel good": ("Comedy Family", "friends joy friendship happiness"),
+    "Mind bending": (
+        "Mystery Thriller Science_Fiction",
+        "psychological secrets dreams mind reality twists unexpected",
+    ),
+    "Romantic": ("Romance", "love romantic relationship"),
+    "Adrenaline": ("Action Adventure", "escape rescue mission pursuit"),
+    "Emotional": ("Drama", "family loss father love"),
+    "Spooky": ("Horror", "ghost haunted terror"),
+    "Otherworldly": ("Science_Fiction Fantasy", "space planet galaxy future magic"),
+}
+LANG = {
+    "hindi": "hi",
+    "bollywood": "hi",
+    "english": "en",
+    "korean": "ko",
+    "japanese": "ja",
+    "spanish": "es",
+    "french": "fr",
+    "tamil": "ta",
+    "telugu": "te",
+    "malayalam": "ml",
+    "marathi": "mr",
+}
+GENRES = [
+    "Comedy",
+    "Crime",
+    "Horror",
+    "Romance",
+    "Family",
+    "Animation",
+    "Drama",
+    "Action",
+    "Adventure",
+    "Mystery",
+    "Thriller",
+    "Science Fiction",
+    "Fantasy",
+    "Music",
+    "Documentary",
+    "History",
+    "War",
+    "Western",
+]
+TOPICS = {
+    "space": (
+        "space, time and human connection",
+        "Dark",
+        "Steins;Gate",
+        "Project Hail Mary",
+        "Hans Zimmer S.T.A.Y.",
+    ),
+    "mystery": (
+        "hidden motives and investigations",
+        "Sherlock",
+        "Monster",
+        "The Hound of the Baskervilles",
+        "Sherlock David Arnold",
+    ),
+    "romance": (
+        "love and second chances",
+        "Normal People",
+        "Your Name",
+        "Pride and Prejudice",
+        "Agar Tum Saath Ho",
+    ),
+    "adventure": (
+        "quests and imagined worlds",
+        "The Witcher",
+        "One Piece",
+        "The Hobbit",
+        "The Fellowship of the Ring Howard Shore",
+    ),
+    "action": (
+        "high stakes and survival",
+        "Reacher",
+        "Attack on Titan",
+        "The Hunger Games",
+        "Mission Impossible theme",
+    ),
+    "family": (
+        "friendship and growing up",
+        "Anne with an E",
+        "My Neighbor Totoro",
+        "Little Women",
+        "You've Got a Friend in Me",
+    ),
+    "horror": (
+        "supernatural suspense",
+        "The Haunting of Hill House",
+        "Another",
+        "Dracula",
+        "Halloween John Carpenter",
+    ),
+    "crime": (
+        "crime and moral choices",
+        "Breaking Bad",
+        "Death Note",
+        "Crime and Punishment",
+        "The Godfather Nino Rota",
+    ),
+    "drama": (
+        "ambition and difficult choices",
+        "The Bear",
+        "March Comes in Like a Lion",
+        "Great Expectations",
+        "The Social Network Trent Reznor",
+    ),
+}
+
+
+@lru_cache(maxsize=1)
+def facets():
+    with gzip.open(ROOT / "facets.json.gz") as f:
+        return {
+            i: (runtime, lang, genres, countries, tag, votes)
+            for i, runtime, lang, genres, countries, tag, votes in json.load(f)
+        }
+
+
+def profile_card(f):
+    runtime, lang, genres, regions, _, _ = facets()[f.id]
+    return dict(
+        kind="films",
+        id=str(f.id),
+        title=f.title,
+        subtitle=str(f.year or ""),
+        rating=f.rating,
+        poster=f"https://image.tmdb.org/t/p/w342/{f.poster}" if f.poster else "",
+        minutes=runtime,
+        language=lang,
+        genres=genres,
+        countries=regions,
+    )
+
+
+@router.get("/film/{mid}")
+def details(mid: int):
+    films, _ = searchable()
+    if mid not in films:
+        raise HTTPException(404, "Unknown film")
+    f = films[mid]
+    result = profile_card(f)
+    genres = result["genres"]
+    theme = next(
+        (
+            t
+            for t in ["space", "horror", "crime", "mystery", "romance", "family", "adventure", "action"]
+            if ("Science Fiction" if t == "space" else t.title()) in genres
+        ),
+        "drama",
+    )
+    reason, *queries = TOPICS[theme]
+    return dict(
+        **result,
+        tagline=facets()[mid][4],
+        similar=[profile_card(films[n]) for n in f.related[:6]],
+        links=[
+            dict(kind=k, query=q, why=reason)
+            for k, q in zip(["series", "anime", "novels", "music"], queries, strict=True)
+        ],
+    )
+
+
+class Taste(Payload):
+    ids: list[int] = Field(max_length=500)
+
+
+@router.post("/taste")
+def taste(body: Taste):
+    films, _ = searchable()
+    return {"items": [profile_card(films[i]) for i in dict.fromkeys(body.ids) if i in films]}
+
+
+class Explore(Payload):
+    query: str = Field("", max_length=300)
+    mood: str = Field("", max_length=32)
+    minutes: int = Field(0, ge=0, le=1440)
+    language: str = Field("", max_length=3)
+    country: str = Field("", max_length=2)
+    minimum: float = Field(0, ge=0, le=10)
+    novelty: int = Field(50, ge=0, le=100)
+    seeds: list[int] = Field(default_factory=list, max_length=20)
+    exclude: list[int] = Field(default_factory=list, max_length=500)
+    people: list[str] = Field(default_factory=list, max_length=6)
+    family: bool = False
+    model: Literal["semantic", "genre"] = "semantic"
+
+
+@lru_cache(maxsize=1)
+def index():
+    import numpy as np
+
+    with np.load(ROOT / "topics.npz", allow_pickle=False) as data:
+        ids = data["ids"].tolist()
+        return (
+            ids,
+            {i: n for n, i in enumerate(ids)},
+            data["vectors"].astype(np.float32) / 127,
+            dict(zip(data["terms"].tolist(), data["basis"].T.astype(np.float32), strict=True)),
+        )
+
+
+def intent(query):
+    q = query.lower().replace("mind-bending", "mind bending").replace("sci-fi", "science fiction")
+    mood = next((name for name in MOODS if name.lower() in q), "")
+    if not mood and re.search(r"unexpected ending|twist|psychological", q):
+        mood = "Mind bending"
+    if not mood and re.search(r"cheer|happy|lighthearted|feel-good|uplifting", q):
+        mood = "Feel good"
+    if not mood and re.search(r"scary|creepy", q):
+        mood = "Spooky"
+    limit = re.search(
+        r"(?:(under|less than|within|up to)\s*)?(\d{1,3}(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b", q
+    )
+    minutes = 0
+    if limit:
+        minutes = int(float(limit[2]) * (60 if limit[3].startswith("h") else 1))
+        minutes = max(1, minutes - int(limit[1] in ("under", "less than")))
+    language = next((code for word, code in LANG.items() if re.search(r"\b" + word + r"\b", q)), "")
+    return mood, minutes, language
+
+
+@router.post("")
+def explore(body: Explore):
+    import numpy as np
+
+    ids, positions, vectors, terms = index()
+    films, _ = searchable()
+    meta = facets()
+    q = body.query.casefold()
+    mood, minutes, language = intent(q)
+    mood = body.mood or mood
+    minutes = body.minutes or minutes
+    language = body.language or language
+    names, extra = MOODS.get(mood, ("", ""))
+    preferred = {g.replace("_", " ") for g in names.split()}
+    normalized = (
+        q.replace("sci-fi", "science fiction").replace("comedies", "comedy").replace("mysteries", "mystery")
+    )
+    explicit = {g for g in GENRES if re.search(r"\b" + g.lower() + r"s?\b", normalized)}
+    preferred.update(explicit)
+    seeds = [i for i in body.seeds if i in positions]
+
+    def lookup(title):
+        name = title.strip(" .!?\"'").casefold()
+        return next((f.id for t, f in searchable()[1] if t == name), None)
+
+    match = re.search(
+        r"(?:like|similar to|watched|loved)\s+([^.,!?]+?)(?=\s+(?:under|within|less than)\b|[.,!?]|$)", q
+    )
+    anchor = lookup(match[1]) if match else (lookup(q) if not explicit and not mood else None)
+    if anchor:
+        seeds = [anchor]
+    people = [lookup(title) for title in body.people]
+    if len(people) == 1 or any(i is None for i in people):
+        raise HTTPException(422, "Choose one exact archive title per person")
+    if people:
+        seeds = people
+    excluded = set(body.exclude) | set(seeds)
+    taste = Counter(g for i in seeds for g in meta[i][2])
+    prompt = [
+        terms[token]
+        for token in re.findall(r"[a-z]+", q + " " + extra)
+        if token in terms
+        and token
+        not in {
+            "movies",
+            "movie",
+            "film",
+            "films",
+            "watch",
+            "hours",
+            "minutes",
+            "want",
+            "like",
+            "recommend",
+            "show",
+            "similar",
+            "watched",
+            "suggest",
+            "something",
+        }
+    ]
+    semantic = np.zeros(len(ids))
+    if prompt and body.model == "semantic":
+        v = np.sum(prompt, axis=0)
+        semantic = np.einsum("ij,j->i", vectors, v / max(float(np.linalg.norm(v)), 1e-8))
+    affinity = np.zeros(len(ids))
+    if seeds and body.model == "semantic":
+        sims = np.einsum("ij,kj->ki", vectors, vectors[[positions[i] for i in seeds]])
+        affinity = sims.mean(axis=0)
+        if people:
+            affinity = 0.55 * affinity + 0.45 * sims.min(axis=0)
+    novelty = body.novelty / 100
+    taste_weight = max(sum(taste.values()), 1)
+    ranking = []
+    for n, i in enumerate(ids):
+        f = films[i]
+        runtime, lang, genres, countries, _, votes = meta[i]
+        if i in excluded or f.rating < body.minimum or (minutes and not 0 < runtime <= minutes):
+            continue
+        if (language and lang != language) or (body.country and body.country not in countries):
+            continue
+        if body.family and ("Family" not in genres or {"Crime", "Horror", "Thriller"}.intersection(genres)):
+            continue
+        shared = preferred.intersection(genres)
+        if preferred and not shared or explicit and not explicit.intersection(genres):
+            continue
+        if votes < 10 and not language and not body.country:
+            continue
+        familiar = sum(taste[g] for g in genres) / taste_weight
+        quality = (f.rating - 6) * votes / (votes + 200)
+        score = 0.15 * quality + 0.18 * len(shared) + 0.5 * semantic[n] + (1.2 - 0.7 * novelty) * affinity[n]
+        score += (0.35 - 0.65 * novelty) * familiar + novelty * 0.12 / (1 + votes / 300)
+        ranking.append((score, i))
+    from heapq import nlargest
+
+    items = []
+    for _, i in nlargest(18, ranking):
+        item = profile_card(films[i])
+        reasons = sorted(preferred.intersection(item["genres"]))
+        if seeds:
+            reasons.extend(sorted(set(item["genres"]).intersection(taste).difference(reasons))[:2])
+        if minutes:
+            reasons.append(f"{item['minutes']} min")
+        if people:
+            reasons.append("Group match")
+        elif anchor:
+            reasons.append("Inspired by " + films[anchor].title)
+        if not reasons:
+            reasons = item["genres"][:2] or ["Audience favourite"]
+        items.append(dict(**item, why=" · ".join(reasons)))
+    return dict(
+        items=items,
+        mood=mood,
+        minutes=minutes,
+        language=language,
+        anchor=anchor,
+        connections=details(anchor)["links"] if anchor else [],
+        participants=[films[i].title for i in people],
+        model=body.model,
+    )

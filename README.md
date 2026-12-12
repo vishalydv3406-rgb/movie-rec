@@ -1,10 +1,20 @@
-# Matinée 2.0
+# Vishal Rangmanch 3.0
 
 A film archive, personal recommendation engine and movie-night planner built on [movie-rec](https://github.com/master-temp/movie-rec). Search **45,421 films** from a bundled historical snapshot, discover a mystery screening, or fit up to six films and their intermissions into one evening.
 
-![Matinée film archive](docs/screenshots/archive.png)
+![Vishal Rangmanch film archive](docs/screenshots/archive.png)
 
 [Personalized picks](docs/screenshots/personal.png) · [Planner](docs/screenshots/planner.png) · [Engineering log](DEVELOPMENT_STATUS.md) · [Ranking results](docs/evaluation.json) · [Deployment](docs/deployment.md)
+
+## Discover with विशाल रंगमंच
+
+- Ask Rangmanch for “Hindi comedies under 2 hours” or “I just watched Interstellar. Suggest something similar.” Use Refine for mood, country, language, time, rating and novelty. The family filter uses genre tags and cannot guarantee age suitability.
+- Group picks accepts 2–6 exact archive titles. The semantic group score blends mean similarity (55%) and the lowest member similarity (45%), alongside genre overlap, audience quality and novelty.
+- Open a film to follow curated genre links into other catalogs. Use Progress & collections to log a completed title. My DNA shows weighted genre shares from saved and highly rated archive films, collections and monthly or yearly totals. Only completed films with known runtimes contribute hours.
+- Progress records are browser-local, including for cloud accounts. Device profiles encrypt them with the library. Guest and cloud-profile progress use local storage. Shared links contain up to 40 archive film IDs. JSON exports are unencrypted.
+- Install the web app from a supporting browser. Offline mode supplies a reconnect screen. Searches and accounts need a connection.
+
+The API loads the 96-dimensional latent semantic index on first discovery request. Run `python -m scripts.build_discovery` after changing the archive. It projects TF-IDF features with truncated SVD and stores quantized film vectors, token weights and filter metadata. Natural language filters use rules. Cross-media suggestions use curated themes. Trailer embeds load on request where a YouTube ID is available.
 
 ## Try it
 
@@ -18,7 +28,7 @@ cd movie-rec
 docker compose up --build
 ```
 
-Open [Matinée](http://localhost:8501) or the [interactive API](http://localhost:8000/docs). The first launch downloads the images, generates installation-specific secrets, migrates PostgreSQL, imports the archive and builds the sparse search index. Wait for the API readiness check. Run `docker compose down` to stop services. Keep the database and keys volumes together across restarts. Deleting them loses accounts or database access.
+Open [Vishal Rangmanch](http://localhost:8501) or the [interactive API](http://localhost:8000/docs). The first launch downloads the images, generates installation-specific secrets, migrates PostgreSQL, imports the archive and builds the sparse search index. Wait for the API readiness check. Run `docker compose down` to stop services. Keep the database and keys volumes together across restarts. Deleting them loses accounts or database access.
 
 - **Guest** — open **For you**, love a film, then choose Close matches, Branch out or Adventurous. Reveal a mystery screening from clues. Browser storage holds guest reactions and discovery mode. The guest watchlist lasts for the Streamlit session.
 - **Account** — create a username and password, set preferred genres, years, rating and runtime, and save. Use film details to rate, love, pass, favourite, write a private review or mark watched. **My library** keeps saved archive films and movie nights across sign-ins. Live-only titles outside the archive can be saved for the session.
@@ -103,7 +113,7 @@ Copy `.env.example` to an ignored `.env` for local overrides. Compose supplies i
 
 [Database design and table reference](docs/database.md) · [Full-size ER diagram](docs/database.png) · [Zoomable SVG](docs/database.svg)
 
-![Matinée database schema and entity relationships](docs/database.png)
+![Vishal Rangmanch database schema and entity relationships](docs/database.png)
 
 [Swagger](http://localhost:8000/docs) and [OpenAPI JSON](http://localhost:8000/openapi.json) document request formats. Prefix these routes with `/api/v1`. Send an access token as `Authorization: Bearer <token>`. Rotate the single-use refresh token on renewal. Logout revokes the session. Access tokens last 15 minutes. Session lifetime is 30 days.
 

@@ -138,7 +138,7 @@ def digest():
     message = EmailMessage()
     message["From"] = os.environ["SMTP_FROM"]
     message["To"] = address
-    message["Subject"] = "Matinée daily processing report"
+    message["Subject"] = "Vishal Rangmanch daily processing report"
     message.set_content("Cumulative task counts\n" + json.dumps(store.hgetall("matinee:v2:jobs")))
     with smtplib.SMTP_SSL(host, 465, timeout=10, context=ssl.create_default_context()) as smtp:
         smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])

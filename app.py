@@ -1,4 +1,4 @@
-"""Matinée film archive, double-feature planner and live TMDB listings."""
+"""Vishal Rangmanch film archive, double-feature planner and live TMDB listings."""
 
 import os
 import re
@@ -19,7 +19,7 @@ from taste import DISCOVERY, decade, recommendations
 load_dotenv()
 API_BASE = os.getenv("MOVIE_API_URL", "https://movie-rec-466x.onrender.com").rstrip("/")
 TMDB_IMG = "https://image.tmdb.org/t/p/w500"
-st.set_page_config(page_title="Matinée · Film archive", page_icon="🎞️", layout="wide")
+st.set_page_config(page_title="Vishal Rangmanch · Film archive", page_icon="🎞️", layout="wide")
 st.markdown(
     f"<style>{Path(__file__).with_name('programme.css').read_text(encoding='utf-8')}</style>",
     unsafe_allow_html=True,
@@ -567,7 +567,7 @@ if view == "home":  # Existing links opened the live feed.
 
 brand, personal, profile, menu = st.columns([3, 1, 1, 1])
 profile.button(views["account"], key="login_link", on_click=go, args=("account",), use_container_width=True)
-brand.markdown('<div class="wordmark">Matinée</div>', unsafe_allow_html=True)
+brand.markdown('<div class="wordmark">Vishal Rangmanch</div>', unsafe_allow_html=True)
 personal.button("For you", key="for_you", use_container_width=True, on_click=go, args=("personal",))
 with menu.popover("Menu", use_container_width=True):
     for name, label in views.items():

@@ -1,0 +1,59 @@
+body{--paper:#101518;--panel:#1c2427;background:var(--paper);max-width:1460px}
+body[data-theme=amoled]{--paper:#000;--panel:#090909}
+body[data-theme=light]{color-scheme:light;--paper:#faf6ee;--ink:#182f30;--panel:white;--muted:#455657;--gold:#904019;--line:#c2c7c2}
+body[data-theme=light] .gold{color:white}
+body[data-theme=light] :is(button:not(.gold,.film,[aria-pressed=true]),select,input,dialog,.actions a){background:var(--panel)}
+header{border:none;padding:16px 0;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}
+.hero{padding:0 0 24px;position:relative}
+#stage{border-radius:22px;color:#fff5de;padding:clamp(22px,4vw,62px);background:linear-gradient(90deg,#11191bf7 0%,#132426cf 35%,transparent 85%),linear-gradient(0deg,#060a0c9c,transparent 55%),var(--scene) center 37%/cover,radial-gradient(ellipse at 80% 70%,#ce7742,#374f59 45%,#101718);position:relative;margin-bottom:22px;overflow:hidden}
+#stage small{color:#ffdc97}#stage span{font-size:1rem}
+#stage button:not(.gold){background:#11191bcc;border-color:#ffffff50}
+#stage .gold{background:#ffd086;color:#241908}
+#bill{position:absolute;bottom:22px;right:22px;display:flex;gap:6px}
+#bill button{font-size:.8rem;padding:6px 10px;min-height:36px}
+#suggestions:not(:empty){display:grid;position:absolute;width:min(520px,100%);padding:8px;background:var(--panel);z-index:4;border-radius:12px;box-shadow:0 10px 48px #0007}
+#suggestions button{background:none;text-align:left;display:flex;align-items:center;gap:14px;border:0;padding:4px 10px}
+#suggestions button:hover{color:var(--gold)}
+#suggestions img{height:45px;width:32px;border-radius:4px}
+.rail,nav{display:flex;flex-wrap:nowrap;gap:10px;overflow-x:auto;padding:5px 2px;scrollbar-width:thin;scroll-snap-type:x proximity}
+.rail>* ,nav>*{flex:none;scroll-snap-align:start}
+.rail .film{width:133px}
+#connections:empty{display:none}
+#moods{margin-top:10px}
+#moods button{background:none;border:0;color:var(--muted);padding:5px 8px;min-height:34px}
+#moods button:is(:hover,:first-child),.film .why{color:var(--gold)}
+.film img{transition:transform .4s}
+.film:hover img{transform:scale(1.065)}
+.film em{color:#fff4de}
+.skeleton{aspect-ratio:2/3;border-radius:12px;background:linear-gradient(105deg,var(--panel),var(--line),var(--panel));background-size:200%;animation:light 1.4s infinite}
+@keyframes light{to{background-position:-200%}}
+#detail,#studio{width:min(94%,740px);max-height:90dvh;overflow-wrap:anywhere}
+.close{position:sticky;top:0;z-index:2}
+#portrait img{width:24%;max-height:245px;object-fit:cover;float:left;margin:0 20px 12px 0;border-radius:10px}
+#extras,#video{clear:both;padding-top:10px}
+iframe{width:100%;aspect-ratio:16/9;border:0}
+summary{padding:14px 0;color:var(--gold);cursor:pointer}
+.filters,.map,.chart{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.filters label{font-size:.88rem;color:var(--muted)}
+.filters :is(select,input),textarea{width:100%;margin-top:4px;font:inherit;border:1px solid var(--line);padding:10px;border-radius:10px}
+.filters input[type=checkbox]{width:20px;vertical-align:middle;min-height:20px;margin:10px}
+textarea{min-height:105px}
+input[type=range]{accent-color:var(--gold)}
+.chart svg{width:100%;max-height:290px}
+.chart text{cursor:pointer;fill:var(--ink);font-size:10px}
+.chart button{width:100%;text-align:left;margin-bottom:3px}
+.hub{display:block;text-align:center;padding:14px;color:var(--gold);border:1px solid var(--gold);border-radius:40px;width:fit-content;margin:auto}
+.map{position:relative;margin-top:34px;gap:24px}
+.map:before{content:"";position:absolute;top:-34px;bottom:25%;width:1px;left:50%;background:var(--line);z-index:-1}
+.map:after{content:"";position:absolute;inset:24% 20%;border-block:1px solid var(--line);z-index:-1}
+@media(max-width:800px){
+#stage{padding-bottom:78px}#bill{bottom:15px;left:20px;right:auto}
+.brand{flex-basis:100%;font-size:1.7rem}header{justify-content:space-between}
+#stage small{font-size:.65rem}#stage span{font-size:.85rem}
+#stage .actions{gap:5px}
+#detail,#studio{padding:16px}
+.chart{display:block}.chart svg{height:170px}
+#login{max-width:34%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+}
+@media(prefers-reduced-motion:reduce){.film img{transition:none}.skeleton{animation:none}}

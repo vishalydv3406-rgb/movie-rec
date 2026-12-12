@@ -1,23 +1,34 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Matinée · Discover</title>
+<title>Vishal Rangmanch · Discover</title>
 <link rel="preconnect" href="https://image.tmdb.org">
 <link rel="stylesheet" href="/assets/cinema.css">
+<link rel="stylesheet" href="/assets/rangmanch.css">
+<link rel="manifest" href="/assets/site.webmanifest">
+<link rel="icon" href="/assets/stage.svg">
+<meta name="theme-color" content="#101518">
 <script defer src="/assets/discover.js"></script>
+<script defer src="/assets/rangmanch.js"></script>
 </head><body data-device="$device">
-<header><a href="/" class="brand">Matinée</a><button id="library">My library</button><button class="gold" id="login">Sign in</button></header>
+<header><a href="/" class="brand"><img src="/assets/stage.svg" width="44" height="44" alt="">Vishal Rangmanch</a>
+<button id="dna">My DNA</button><button id="library">My library</button>
+<button id="theme" title="Change theme" aria-label="Change theme">◐</button><button class="gold" id="login">Sign in</button></header>
 <main>
-<div class="hero"><small>DISCOVERY &nbsp; / &nbsp; $count ARCHIVE FILMS</small>
+<div class="hero"><section id="stage">
+<small><span lang="hi">विशाल रंगमंच</span> &nbsp; / &nbsp; $count ARCHIVE FILMS</small>
 <h1>What’s next?</h1>
+<div class="actions"><button id="ask" class="gold">✧ Ask Rangmanch</button><button id="group">Group picks</button></div>
+<div id="bill"><button id="feature">Interstellar ↗</button><button id="pause" aria-label="Pause slideshow">Ⅱ</button><button id="next" aria-label="Next film">→</button></div></section>
 <nav aria-label="Choose a catalog">
 <button data-kind="all" aria-pressed="true">All</button><button data-kind="films">Film archive</button><button data-kind="cinema">More movies</button><button data-kind="series">Series</button><button data-kind="anime">Anime</button><button data-kind="music">Music</button><button data-kind="novels">Novels</button>
 </nav>
-<form id="search" action="/"><input type="search" name="q" aria-label="Search titles" list="suggestions" autocomplete="off" placeholder="Search movies, series, artists, anime and novels…" maxlength="120" value="$query"><datalist id="suggestions"></datalist><button class="gold">Search</button></form></div>
+<form id="search" action="/"><input type="search" name="q" aria-label="Search titles" autocomplete="off" placeholder="Search titles or try “Hindi comedies under 2 hours”…" maxlength="120" value="$query"><button class="gold">Search</button></form><div id="suggestions"></div>
+<div class="rail" id="moods"></div></div>
 <div class="bar"><h2 id="heading">$heading</h2>
 <select id="minimum" aria-label="Minimum audience rating"><option value="0">All ratings</option><option value="6">6+ stars</option><option value="7">7+ stars</option><option value="8">8+ stars</option></select>
 <button id="surprise">Surprise me</button></div>
-<p id="note" role="status"></p><section id="grid">$cards</section>
+<p id="note" role="status"></p><div id="connections" class="rail"></div><section id="grid">$cards</section>
 <button id="more" hidden>Show more</button>
 </main>
 <dialog id="account"><button class="close" aria-label="Close">×</button><h2 id="accountTitle">Sign in</h2>
@@ -26,8 +37,10 @@
 <small>Use 3–40 letters, numbers, dots, underscores or hyphens for the username. Pick a varied password of at least 12 characters.</small>
 <button class="gold" id="submitAuth">Sign in</button></form><button id="switch">Create account</button>
 <button id="logout" hidden>Sign out</button><p id="message" role="status"></p></dialog>
-<dialog id="detail"><button class="close" aria-label="Close">×</button><small id="kind"></small><h2 id="title"></h2><p id="meta"></p>
+<dialog id="studio"><button class="close" aria-label="Close">×</button><div id="panel"></div></dialog>
+<dialog id="detail"><button class="close" aria-label="Close">×</button><div id="portrait"></div><small id="kind"></small><h2 id="title"></h2><p id="meta"></p>
 <div id="stars" role="group" aria-label="Rate out of five"></div><small id="score"></small>
-<p id="saveStatus" role="status"></p><div class="actions"><button id="save" class="gold">Save</button><a id="play" target="_blank" rel="noopener noreferrer">YouTube</a><a id="related">Find similar</a></div></dialog>
-<footer>Matinée &nbsp; · &nbsp; <a href="/docs">API docs</a> &nbsp; · &nbsp; Data from <a href="https://www.tvmaze.com/api">TVmaze (CC BY-SA)</a>, <a href="https://kitsu.app">Kitsu</a>, <a href="https://openlibrary.org">Open Library</a>, Cinemeta, Apple and TMDB</footer>
+<p id="saveStatus" role="status"></p><div class="actions"><button id="save" class="gold">Save</button><a id="play" target="_blank" rel="noopener noreferrer">YouTube</a><a id="related">Find similar</a></div>
+<div id="video"></div><div id="extras"></div><div id="credits"></div><div id="universe"></div></dialog>
+<footer>Vishal Rangmanch &nbsp; · &nbsp; <a href="/docs">API docs</a> &nbsp; · &nbsp; Data from <a href="https://www.tvmaze.com/api">TVmaze (CC BY-SA)</a>, <a href="https://kitsu.app">Kitsu</a>, <a href="https://openlibrary.org">Open Library</a>, Cinemeta, Apple and TMDB</footer>
 </body></html>
