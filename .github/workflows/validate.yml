@@ -27,6 +27,8 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+      - name: Update packaging tools from the runner image
+        run: python -m pip install --upgrade pip wheel "setuptools>=84.1.0"
       - run: python -m pip install -r requirements-dev.txt
       - run: ruff format --check .
       - run: ruff check .
@@ -51,6 +53,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and start
         run: docker compose up -d --build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Audit the exact runtime packages, including base image tooling
+        run: |
+          python -m pip install pip-audit
+          docker compose exec -T api python -m pip list --format=freeze > "$RUNNER_TEMP/runtime.txt"
+          pip-audit --strict --no-deps --disable-pip -r "$RUNNER_TEMP/runtime.txt"
       - name: Check services
         run: |
           curl --retry 45 --retry-all-errors --retry-delay 3 -fsS http://localhost:8000/ready

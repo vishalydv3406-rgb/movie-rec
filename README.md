@@ -60,6 +60,7 @@ Use Python 3.11 and a fresh virtual environment. Activate with `.\\.venv\\Script
 ```bash
 python -m venv .venv
 # Activate the environment here
+python -m pip install --upgrade pip wheel "setuptools>=84.1.0"
 python -m pip install -r requirements-dev.txt
 python -m alembic upgrade head
 python -m backend.importer
