@@ -1,80 +1,127 @@
-# Matinée
+# Matinée 2.0
 
-A cinema programme for browsing 45,421 films, planning a double feature, and finding live TMDB listings. The archive and planner read the bundled movie metadata. You can use both without an API key. Poster artwork loads from TMDB when available.
+A film archive, personal recommendation engine and movie-night planner built on [movie-rec](https://github.com/master-temp/movie-rec). Search **45,421 films** from a bundled historical snapshot, discover a mystery screening, or fit up to six films and their intermissions into one evening.
 
-## Try the archive
+![Matinée film archive](docs/screenshots/archive.png)
 
-From the repository directory with Python 3.11, run:
+[Personalized picks](docs/screenshots/personal.png) · [Planner](docs/screenshots/planner.png) · [Engineering log](DEVELOPMENT_STATUS.md) · [Ranking results](docs/evaluation.json) · [Deployment](docs/deployment.md)
+
+## Try it
+
+```bash
+git clone https://github.com/vishalydv3406-rgb/movie-rec.git
+cd movie-rec
+docker compose up --build
+```
+
+Open [Matinée](http://localhost:8501) or the [interactive API](http://localhost:8000/docs). The first launch downloads the images, generates installation-specific secrets, migrates PostgreSQL, imports the archive and builds the sparse search index. Wait for the API readiness check. Run `docker compose down` to stop services. Keep the database and keys volumes together across restarts. Deleting them loses accounts or database access.
+
+- **Guest** — open **For you**, love a film, then choose Close matches, Branch out or Adventurous. Reveal a mystery screening from clues. Browser storage holds guest reactions and discovery mode. The guest watchlist lasts for the Streamlit session.
+- **Account** — create a username and password, set preferred genres, years, rating and runtime, and save. Use film details to rate, love, pass, favourite, write a private review or mark watched. **My library** keeps saved archive films and movie nights across sign-ins. Live-only titles outside the archive can be saved for the session.
+- **Privacy** — sign-in state stays in the server-side Streamlit session. A new session can require signing in again. Recording opened films is optional and defaults off. Only opted-in accounts contribute to other viewers’ recommendations. Guest activity stays separate.
+- **Movie night** — find an opening film under **Double features**. Use the classic pairing list or **Optimized programme** for more films, decades, genres, franchise grouping and a complete time calculation.
+- **Live listings** — configure a TMDB API key for current trending, popular, upcoming, now-playing and top-rated feeds, cast, trailers and search suggestions. The historical archive, account features and planner work without it. Posters use TMDB when reachable and locally styled covers otherwise.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Client[Browser] --> Web[Streamlit]
+  Web --> CSV[Bundled archive]
+  Web --> API[FastAPI]
+  API --> PG[(PostgreSQL)]
+  API --> Redis[(Redis)]
+  API --> TMDB[TMDB]
+  API --> Index[Sparse TF-IDF index]
+  Beat[Celery beat] --> Redis
+  Redis --> Worker[Celery worker]
+  Worker --> PG
+  Worker --> Index
+  Worker --> TMDB
+  Prom[Prometheus] --> API
+  Grafana --> Prom
+```
+
+| Path | Responsibility |
+| --- | --- |
+| `app.py`, `frontend/`, `programme.css` | Streamlit navigation, account client, forms, programme and poster components |
+| `catalog.py`, `taste.py`, `profile_state.py`, `taste_storage/` | Historical metadata, guest ranking and browser storage |
+| `main.py`, `backend/` | ASGI entry point, Pydantic schemas, auth, SQLAlchemy, recommendations, TMDB, tasks and telemetry |
+| `planner.py` | Pure shared planner for Streamlit and HTTP |
+| `migrations/`, `scripts/` | Alembic schema, offline evaluation, load tests, screenshots and release tools |
+| `tests/`, `monitoring/`, `.github/workflows/` | Pytest, Grafana, Prometheus and GitHub Actions |
+
+FastAPI uses synchronous SQLAlchemy sessions in worker threads with bounded PostgreSQL pools. Asynchronous TMDB calls keep network waits off the event loop. Request IDs, redacted validation errors, aggregate metrics and JSON request logs avoid raw inputs. A per-process rate limiter protects login and general traffic. Use an edge limiter for multiple replicas.
+
+## Python development
+
+Use Python 3.11 and a fresh virtual environment. Activate with `.\\.venv\\Scripts\\Activate.ps1` in PowerShell or `source .venv/bin/activate` on Unix.
 
 ```bash
 python -m venv .venv
-# PowerShell: .\.venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m streamlit run app.py
+# Activate the environment here
+python -m pip install -r requirements-dev.txt
+python -m alembic upgrade head
+python -m backend.importer
+python -m backend.ml
+python -m uvicorn main:app --no-access-log --port 8000
 ```
 
-Open **Film archive** to search by title and combine genre, decade, rating, and runtime filters. **Audience favorites** weights ratings by vote count. The archive reflects the bundled historical snapshot. **Live listings** uses the configured FastAPI service for current feeds, trailers, cast, and storyline recommendations.
+In a second activated terminal run `python -m streamlit run app.py`. For a frontend-only guest preview, install production requirements and run Streamlit directly. For manual Celery operation on Linux set Redis first and run `celery -A backend.tasks:queue worker -l INFO` and one `celery -A backend.tasks:queue beat -l INFO`. Compose handles both automatically.
 
-In **Double features**, choose an opening film, a total time budget, and an intermission. Each suggested second film fits the available minutes and shares at least one genre. The planner shows the shared genres and the time calculation. **Save both to watchlist** keeps the pair in the current Streamlit session.
+Copy `.env.example` to an ignored `.env` for local overrides. Compose supplies internal URLs and generated credentials. Native Python uses SQLite by default for development. The hosted legacy URL is used only for public listings if no override is defined.
 
-## Features
+| Variable | Meaning |
+| --- | --- |
+| `DATABASE_URL` | Native SQLAlchemy URL, preferably `postgresql+psycopg://…`. Defaults to `sqlite:///matinee.db` |
+| `APP_ENV`, `JWT_SECRET` | Set production and a random secret of at least 32 characters. Development generates a temporary key if omitted |
+| `REDIS_URL` | Cache, broker and job results. Omit for uncached API operation |
+| `MODEL_DIR` | Shared writable model directory. Native default `.local/models` |
+| `MATINEE_API_URL` | Trusted account API origin, default loopback port 8000. Use a private network or HTTPS |
+| `MOVIE_API_URL`, `TMDB_API_KEY` | Public listings endpoint and optional backend key. The sample points to loopback |
+| `CORS_ORIGINS` | Comma-separated allowed origins, empty by default |
+| `CONTENT_WEIGHT`, `COLLAB_WEIGHT`, `POPULARITY_WEIGHT` | Nonnegative weights with positive sum. Defaults 0.55, 0.30 and 0.15 |
+| `NOTIFY_ADDRESS`, `SMTP_HOST`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` | Optional operator digest via TLS on port 465. Inject into the worker only |
+| `GRAFANA_PASSWORD` | Required only for the monitoring overlay |
 
-- Browse trending, popular, top-rated, now-playing, and upcoming movies.
-- Search TMDB titles and open a detail page from the results.
-- See movie ratings, runtime, genres, synopsis, cast, and an available YouTube trailer.
-- Save movies to a session watchlist while browsing.
-- Get content-similarity recommendations from the included TF-IDF model and genre recommendations from TMDB.
-- Configure the API URL for local development or a hosted backend.
+## API and data model
 
-## Requirements
+[Swagger](http://localhost:8000/docs) and [OpenAPI JSON](http://localhost:8000/openapi.json) document request formats. Prefix these routes with `/api/v1`. Send an access token as `Authorization: Bearer <token>`. Rotate the single-use refresh token on renewal. Logout revokes the session. Access tokens last 15 minutes. Session lifetime is 30 days.
 
-- Python 3.11
-- A TMDB API key when running your own FastAPI backend
+| Method | Routes |
+| --- | --- |
+| POST | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` |
+| GET, PATCH | `/users/me` |
+| GET | `/movies`, `/movies/search`, `/movies/{id}`, `/recommendations/personalized`, `/recommendations/similar/{id}`, `/recommendations/trending` |
+| GET, POST | `/ratings`, `/users/me/history`, `/watchlists`, `/plans` |
+| GET | `/ratings/{id}`, `/watchlists/ids` |
+| POST, DELETE | Write with `POST /reviews`. Remove with `DELETE /reviews/{id}` or `DELETE /watchlists/{id}` |
+| POST | `/double-features/plan`, `/double-features/optimize` |
+| GET • admin | `/admin/metrics`, `/admin/recommendation-evaluation` |
 
-## Run the live backend locally
+Lists use `items`. Paged shelves accept `limit` and `offset` and return `more`. Error bodies contain `detail`. Use the response’s `X-Request-ID` for debugging. Legacy GET routes remain at `/health`, `/home`, `/tmdb/search`, `/movie/id/{tmdb_id}`, `/recommend/genre`, `/recommend/tfidf` and `/movie/search`. Readiness uses `/ready`. Restrict `/metrics` to internal scrapers.
 
-1. Create and activate a virtual environment, then install dependencies:
+Movies use TMDB IDs. A join table connects movies and genres. Each user owns one preferences row, multiple revoked-or-active sessions and timestamped plans and recommendation logs. Ratings, reviews, history and watchlists use composite owner and movie keys. History stores latest viewed and watched timestamps per film. Plans store ordered IDs validated at save time. Recommendation logs expire after 30 days. See [schema](backend/db.py) and [migration](migrations/versions/) for foreign keys, constraints and indexes. Administrator status is granted via a trusted database operator only.
 
-   ```bash
-   python -m venv .venv
-   # Windows: .venv\Scripts\activate
-   # macOS/Linux: source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
+## Engineering notes
 
-2. Create `.env` from `.env.example` and add your TMDB API key.
+Read [Algorithms and evaluation](docs/algorithms.md) for model design, comparative results, planner complexity and reproducibility. [Operations](docs/deployment.md) covers caching, scheduled work, monitoring, costs and AWS release controls. See the [validation record](DEVELOPMENT_STATUS.md) for measured performance and outstanding checks.
 
-3. Start the API in one terminal:
+```bash
+python -m ruff format --check .
+python -m ruff check .
+python -m pytest -q
+python -m pip_audit --strict
+docker compose exec -T api python -m scripts.smoke
+docker compose --profile test run --rm --no-deps load
+```
 
-   ```bash
-   uvicorn main:app --reload --port 8000
-   ```
+Use `MATINEE_TEST_URL` only for an empty, disposable PostgreSQL database ending in `_test`. Tests create and remove their tables. Omit the variable for isolated SQLite tests. Screenshots were taken with headless Chrome using the fallback artwork. Install Playwright separately and run `python -m scripts.screenshots` against a local preview to reproduce them.
 
-4. In another terminal, point the Streamlit app at the local API and start it:
+## Limitations and next steps
 
-   ```bash
-   # Windows PowerShell
-   $env:MOVIE_API_URL = "http://127.0.0.1:8000"
-   streamlit run app.py
-   ```
+The bundled data is historical. Live-only movies are outside the current training and persistence catalog. The scheduled metadata job refreshes existing popular films in SQL, while ranking uses the versioned snapshot. Next steps include incremental catalog ingestion, precomputed sparse neighbour indexes as interaction volume grows, and a consent-based online comparison of discovery settings. External feeds, alert delivery and cloud deployment need separate credentials.
 
-   On macOS/Linux, use `MOVIE_API_URL=http://127.0.0.1:8000 streamlit run app.py`.
-
-The frontend defaults to the hosted API at `https://movie-rec-466x.onrender.com`. Set `MOVIE_API_URL` to override it.
-
-## API routes
-
-- `GET /health` — health status
-- `GET /home?category=trending&limit=24` — movie feed
-- `GET /tmdb/search?query=batman` — title search
-- `GET /movie/id/{tmdb_id}` — details, cast, and trailer metadata
-- `GET /recommend/genre?tmdb_id={id}` — genre recommendations
-- `GET /recommend/tfidf?title={title}` — local similarity results
-- `GET /movie/search?query={title}` — combined details and recommendations
-
-## Data and secrets
-
-The backend loads `df.pkl`, `indices.pkl`, `tfidf_matrix.pkl`, and `tfidf.pkl` at startup. Keep `.env` and API credentials private; `.env` is ignored by Git. The included model and metadata files are large and are required by the local recommendation routes.
+This project uses TMDB data and is not endorsed or certified by TMDB. The upstream notebook and pickle files remain for provenance. The server rebuilds an ID-aligned index and never executes the pickle files.
 
 

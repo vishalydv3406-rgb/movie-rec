@@ -1,0 +1,99 @@
+x-app: &app
+  image: matinee-app:local
+  pull_policy: never
+  working_dir: /app
+  entrypoint: ["python", "scripts/entry.py"]
+  environment:
+    APP_ENV: production
+    REDIS_URL: redis://redis:6379/0
+    TMDB_API_KEY: ${TMDB_API_KEY:-}
+    MODEL_DIR: /app/models
+    CONTENT_WEIGHT: ${CONTENT_WEIGHT:-0.55}
+    COLLAB_WEIGHT: ${COLLAB_WEIGHT:-0.30}
+    POPULARITY_WEIGHT: ${POPULARITY_WEIGHT:-0.15}
+    CORS_ORIGINS: ${CORS_ORIGINS:-}
+  volumes:
+    - keys:/keys:ro
+    - models:/app/models
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    migrate: {condition: service_completed_successfully}
+
+services:
+  setup:
+    image: python:3.11-slim
+    command: ["python","/init.py"]
+    volumes:
+      - keys:/keys
+      - ./scripts/secrets_init.py:/init.py:ro
+  postgres:
+    image: postgres:16-alpine
+    depends_on:
+      setup: {condition: service_completed_successfully}
+    environment:
+      POSTGRES_USER: matinee
+      POSTGRES_DB: matinee
+      POSTGRES_PASSWORD_FILE: /keys/postgres
+    volumes:
+      - keys:/keys:ro
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U matinee -d matinee"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  migrate:
+    <<: *app
+    build: .
+    pull_policy: build
+    depends_on:
+      postgres: {condition: service_healthy}
+    command: ["sh","-ec","alembic upgrade head && python -m backend.importer && python -m backend.ml"]
+  api:
+    <<: *app
+    command: ["uvicorn","main:app","--host","0.0.0.0","--no-access-log"]
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
+      interval: 10s
+      timeout: 6s
+      retries: 15
+  web:
+    image: matinee-app:local
+    pull_policy: never
+    environment:
+      MOVIE_API_URL: http://api:8000
+      MATINEE_API_URL: http://api:8000
+    command: ["streamlit","run","app.py","--server.address=0.0.0.0","--server.headless=true","--browser.gatherUsageStats=false"]
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ["127.0.0.1:8501:8501"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 15s
+  worker:
+    <<: *app
+    command: ["celery","-A","backend.tasks:queue","worker","--concurrency=2","-l","INFO"]
+  beat:
+    <<: *app
+    command: ["celery","-A","backend.tasks:queue","beat","-s","/tmp/schedule","-l","INFO"]
+  load:
+    image: grafana/k6:1.2.3
+    profiles: ["test"]
+    depends_on:
+      api: {condition: service_healthy}
+    volumes:
+      - ./scripts/load.js:/load.js:ro
+    command: ["run","--quiet","/load.js"]
+volumes:
+  keys:
+  database:
+  models:

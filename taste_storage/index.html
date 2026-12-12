@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Matinée preferences</title></head>
+<body><script>
+"use strict";
+// The Streamlit component protocol uses postMessage; there are no external scripts.
+const prefix = "matinee:taste:v1:" + location.pathname + ":";
+let lastToken = "";
+let lastValue = "";
+let ready = false;
+const hostOrigin = document.referrer ? new URL(document.referrer).origin : location.origin;
+function send(type, fields) {
+  parent.postMessage({isStreamlitMessage: true, type, ...fields}, hostOrigin);
+}
+function sync(command = {}) {
+  let value = {available: true, ratings: {}, mode: null, token: lastToken};
+  try {
+    if (command.token && command.token !== lastToken) {
+      for (const [id, rating] of Object.entries(command.ratings || {})) {
+        if (!/^\d+$/.test(id)) continue;
+        if (rating === null) localStorage.removeItem(prefix + id);
+        else if (rating === "love" || rating === "pass") localStorage.setItem(prefix + id, rating);
+      }
+      if (command.mode) localStorage.setItem(prefix + "mode", command.mode);
+      lastToken = command.token;
+    }
+    value.mode = localStorage.getItem(prefix + "mode");
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(prefix)) continue;
+      const id = key.slice(prefix.length);
+      if (/^\d+$/.test(id)) value.ratings[id] = localStorage.getItem(key);
+    }
+  } catch {
+    value.available = false;
+    if (command.token) lastToken = command.token;
+  }
+  value.token = lastToken;
+  const snapshot = JSON.stringify(value);
+  if (snapshot !== lastValue) {
+    lastValue = snapshot;
+    send("streamlit:setComponentValue", {dataType: "json", value});
+  }
+}
+addEventListener("message", event => {
+  if (event.source !== parent || event.origin !== hostOrigin || event.data?.type !== "streamlit:render") return;
+  ready = true;
+  sync(event.data.args.command);
+  send("streamlit:setFrameHeight", {height: 0});
+});
+addEventListener("storage", event => {
+  if (ready && (!event.key || event.key.startsWith(prefix))) sync();
+});
+send("streamlit:componentReady", {apiVersion: 1});
+</script></body></html>

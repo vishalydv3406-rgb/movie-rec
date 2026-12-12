@@ -1,0 +1,69 @@
+{
+  "dataset": "ml-latest-small.zip",
+  "sha256": "696d65a3dfceac7c45750ad32df2c259311949efec81f0f144fdfb91ebc9e436",
+  "k": 10,
+  "candidates": 9543,
+  "users": 590,
+  "training_profiles": 610,
+  "training_ratings": 80012,
+  "holdout": "Last 20% per user by timestamp then ID, relevant >= 4 stars, unseen only",
+  "settings": "Close matches, no preference filters",
+  "models": {
+    "popularity": {
+      "precision": 0.044746,
+      "recall": 0.038533,
+      "f1": 0.03327,
+      "map": 0.026918,
+      "ndcg": 0.059248,
+      "genre_diversity": 0.68969,
+      "coverage": 0.00482,
+      "weights": [
+        0,
+        0,
+        1
+      ]
+    },
+    "content": {
+      "precision": 0.014068,
+      "recall": 0.015824,
+      "f1": 0.011898,
+      "map": 0.007951,
+      "ndcg": 0.019321,
+      "genre_diversity": 0.561494,
+      "coverage": 0.14618,
+      "weights": [
+        1,
+        0,
+        0
+      ]
+    },
+    "collaborative": {
+      "precision": 0.092712,
+      "recall": 0.090858,
+      "f1": 0.072455,
+      "map": 0.059194,
+      "ndcg": 0.118305,
+      "genre_diversity": 0.772667,
+      "coverage": 0.029027,
+      "weights": [
+        0,
+        1,
+        0
+      ]
+    },
+    "hybrid": {
+      "precision": 0.092034,
+      "recall": 0.083329,
+      "f1": 0.070122,
+      "map": 0.060086,
+      "ndcg": 0.118853,
+      "genre_diversity": 0.748652,
+      "coverage": 0.024416,
+      "weights": [
+        0.55,
+        0.3,
+        0.15
+      ]
+    }
+  }
+}

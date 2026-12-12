@@ -21,6 +21,8 @@ class Film:
     language: str
     overview: str
     poster: str
+    collection: int | None = None
+    tagline: str = ""
 
     @property
     def rank(self):
@@ -28,9 +30,15 @@ class Film:
         return (self.rating * self.votes + 6 * 200) / (self.votes + 200)
 
     def card(self):
-        return dict(tmdb_id=self.id, title=self.title, poster_url=self.poster,
-                    release_date=str(self.year or ""), vote_average=self.rating,
-                    runtime=self.runtime, source="archive")
+        return dict(
+            tmdb_id=self.id,
+            title=self.title,
+            poster_url=self.poster,
+            release_date=str(self.year or ""),
+            vote_average=self.rating,
+            runtime=self.runtime,
+            source="archive",
+        )
 
 
 @lru_cache(maxsize=4096)
@@ -52,7 +60,18 @@ def _number(value):
     return parsed if math.isfinite(parsed) and parsed >= 0 else 0
 
 
-def load_catalog(path=Path(__file__).with_name("movies_metadata.csv")):
+def collection_id(raw: str) -> int | None:
+    if raw:
+        match = re.search(r"'id': (\d+)", raw)
+        if match:
+            return int(match.group(1))
+    return None
+
+
+ARCHIVE_FILE = Path(__file__).with_name("movies_metadata.csv")
+
+
+def load_catalog(path=ARCHIVE_FILE):
     films = {}
     with open(path, encoding="utf-8-sig", newline="") as stream:
         for row in csv.DictReader(stream):
@@ -67,10 +86,18 @@ def load_catalog(path=Path(__file__).with_name("movies_metadata.csv")):
             url = f"https://image.tmdb.org/t/p/w500{poster}" if re.fullmatch(r"/[\w-]+\.jpg", poster) else ""
             year = (row["release_date"] or "")[:4]
             films[movie_id] = Film(
-                movie_id, title, int(year) if year.isdecimal() else 0,
-                int(_number(row["runtime"])), min(10, _number(row["vote_average"])),
-                int(_number(row["vote_count"])), _genres(row["genres"]), row["original_language"] or "",
-                row["overview"] or "", url,
+                movie_id,
+                title,
+                int(year) if year.isdecimal() else 0,
+                int(_number(row["runtime"])),
+                min(10, _number(row["vote_average"])),
+                int(_number(row["vote_count"])),
+                _genres(row["genres"]),
+                row["original_language"] or "",
+                row["overview"] or "",
+                url,
+                collection_id(row.get("belongs_to_collection")),
+                row.get("tagline") or "",
             )
     return films
 
@@ -83,18 +110,22 @@ SORTS = {
 }
 
 
-def discover(films, query="", genres=(), decade=None, min_rating=0, max_minutes=None,
-             order="Audience favorites"):
+def discover(
+    films, query="", genres=(), decade=None, min_rating=0, max_minutes=None, order="Audience favorites"
+):
     term = query.strip().casefold()
     matches = [
-        film for film in films
+        film
+        for film in films
         if (not term or term in film.title.casefold())
         and all(genre in film.genres for genre in genres)
         and (decade is None or decade <= film.year < decade + 10)
         and film.rating >= min_rating
         and (max_minutes is None or 0 < film.runtime <= max_minutes)
     ]
-    return sorted(matches, key=lambda f: (bool(term) and f.title.casefold() == term, SORTS[order](f)), reverse=True)
+    return sorted(
+        matches, key=lambda f: (bool(term) and f.title.casefold() == term, SORTS[order](f)), reverse=True
+    )
 
 
 def pairings(first, films, budget, intermission, limit=4):

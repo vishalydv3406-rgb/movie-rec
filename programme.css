@@ -7,6 +7,17 @@
 .masthead strong { font: italic bold clamp(2.3rem, 6vw, 4.8rem)/1.1 Georgia,serif; letter-spacing: -.065em; color: #f7efdc; }
 .masthead small,.eyebrow {font: 600 .76rem/1.5 monospace; letter-spacing: .13em; text-transform: uppercase;}
 .masthead small {color:#dfcfaf;}
+.mystery {padding:clamp(1.2rem,3vw,2.4rem);border:1px solid #a3cbb9;border-radius:8px;
+  background:radial-gradient(ellipse at 95% 110%,#446961,transparent 50%),#203734;color:#f4f1df;}
+.mystery h2 {font:bold clamp(2rem,4vw,3.5rem)/1.1 Georgia,serif;color:#fff0c9;letter-spacing:-.04em;padding:.35rem 0;}
+.mystery small {font:600 .8rem/1.4 monospace;color:#b9dbc9;}
+.mystery p {margin:.35rem 0 0;max-width:65ch;}
+.taste-preview {display:grid;grid-template-columns:clamp(65px,14%,145px) 1fr;align-items:center;
+  gap:clamp(1rem,3vw,2rem);padding:1.2rem;margin-bottom:.4rem;border-radius:8px;
+  background:linear-gradient(115deg,#293e39,#1c2826);border:1px solid #526b62;}
+.taste-preview h2 {font: bold clamp(1.7rem,3vw,3rem)/1.12 Georgia,serif;color:#ffedc6;padding:.2rem 0;}
+.taste-preview small {color:#c0dbcb;font:600 .8rem/1.4 monospace;}
+.taste-preview p {margin:.4rem 0 0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
 .spotlight { position:relative; overflow:hidden; display:grid; grid-template-columns:1.4fr .7fr;
   gap:2rem; align-items:center; padding:clamp(1.5rem,4vw,3.5rem); border-radius:10px;
   background:linear-gradient(110deg,#fbe4af 0%,#efc681 57%,#ba7748 100%); color:#2a241f; }

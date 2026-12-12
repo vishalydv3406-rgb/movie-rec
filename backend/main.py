@@ -1,0 +1,117 @@
+"""API factory. Database migrations and catalog imports run separately."""
+
+import json
+import logging
+import os
+import secrets
+import time
+from collections import defaultdict
+from uuid import uuid4
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+
+from . import auth, library, live, monitor, planning, recommend
+from .db import Movie, database_url, make_engine
+
+log = logging.getLogger("matinee")
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
+    load_dotenv()
+    app = FastAPI(title="Matinée", version="2.0")
+    secret = secret or os.getenv("JWT_SECRET")
+    if not secret and os.getenv("APP_ENV") != "production":
+        secret = secrets.token_urlsafe(48)
+    if not secret or len(secret) < 32:
+        raise RuntimeError("Configure JWT_SECRET with at least 32 random characters")
+    app.state.secret = secret
+    app.state.engine = make_engine(url or database_url())
+    origins = os.getenv("CORS_ORIGINS", "").split(",")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[s.strip() for s in origins if s.strip() and s.strip() != "*"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+    counts = defaultdict(int)
+    window = 0
+
+    @app.middleware("http")
+    async def observe(request: Request, call_next):
+        nonlocal window
+        start = time.monotonic()
+        rid = uuid4().hex
+        if int(start // 60) != window:
+            counts.clear()
+            window = int(start // 60)
+        path = request.url.path
+        restricted = path in {"/api/v1/auth/register", "/api/v1/auth/login"}
+        key = (request.client.host if request.client else "local", restricted)
+        counts[key] += 1
+        try:
+            if counts[key] > (30 if restricted else 600) and path not in ("/health", "/ready", "/metrics"):
+                response = JSONResponse(
+                    {"detail": "Try again in a minute"}, 429, headers={"Retry-After": "60"}
+                )
+            else:
+                response = await call_next(request)
+        except Exception as exc:
+            log.error(json.dumps(dict(request_id=rid, error=type(exc).__name__)))
+            response = JSONResponse({"detail": "Internal service error"}, 500)
+        response.headers["X-Request-ID"] = rid
+        route = getattr(request.scope.get("route"), "path", "unknown")
+        elapsed = time.monotonic() - start
+        monitor.requests.labels(route, str(response.status_code)).inc()
+        monitor.latency.labels(route).observe(elapsed)
+        if path.startswith("/api/v1/"):
+            response.headers["Cache-Control"] = "no-store"
+        log.info(
+            json.dumps(
+                dict(
+                    request_id=rid,
+                    route=route,
+                    method=request.method,
+                    status=response.status_code,
+                    duration_ms=round(elapsed * 1000, 2),
+                )
+            )
+        )
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request, exc):
+        return JSONResponse(
+            {"detail": "Invalid request", "fields": [str(e["loc"][-1]) for e in exc.errors() if e["loc"]]},
+            422,
+        )
+
+    @app.exception_handler(SQLAlchemyError)
+    async def database_failure(request, exc):
+        return JSONResponse({"detail": "Database unavailable"}, 503)
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    @app.get("/ready")
+    def ready():
+        with app.state.engine.connect() as conn:
+            if not conn.scalar(select(Movie.id).limit(1)):
+                raise HTTPException(503, "Movie catalog is empty")
+        return {"status": "ready"}
+
+    app.include_router(auth.router, prefix="/api/v1")
+    app.include_router(library.router, prefix="/api/v1")
+    app.include_router(live.router)
+    app.include_router(recommend.router)
+    app.include_router(monitor.router)
+    app.include_router(planning.router)
+    return app
