@@ -195,24 +195,57 @@ function titleArt(item){
 }
 function coverImage(item,lazy=false){
   const src=item.poster||"";
-  const urls=[loadedCovers.get(key(item)),src,item.backup];
+  const urls=[loadedCovers.get(key(item)),src];
+  if(item.kind==="music")urls.push(src.replace("300x300bb","100x100bb"));
+  urls.push(item.backup);
   const imdb=/^tt\d+$/.test(item.id)?item.id:src.match(/\/(tt\d+)\/img/)?.[1];
   if(imdb)urls.push("https://images.metahub.space/poster/small/"+imdb+"/img","https://images.metahub.space/poster/medium/"+imdb+"/img");
-  if(item.kind==="music")urls.push(src.replace("300x300bb","100x100bb"));
   if(item.kind==="anime")urls.push(src.replace("/medium.","/small."));
   if(item.kind==="novels")urls.push(src.replace("-M.jpg","-S.jpg"));
   const choices=[...new Set(urls.filter(url=>url?.startsWith("https://")))];
   const img=new Image();
   img.alt="";img.decoding="async";img.loading=lazy?"lazy":"eager";
-  function next(){
-    if(choices.length){img.src=choices.shift();return}
+  let timer,backup,settled=false;
+  function stop(){
+    clearTimeout(timer);
+    if(backup)backup.onload=backup.onerror=null;
+    backup=null;
+  }
+  function fallback(){
+    stop();settled=true;
     img.onerror=img.onload=null;
     img.dataset.fallback="title";img.title="Original artwork unavailable";
     img.src=titleArt(item);
   }
+  function watch(){
+    if(settled||!img.isConnected)return;
+    const rect=img.getBoundingClientRect();
+    if(img.loading==="lazy"&&(rect.top>innerHeight+240||rect.bottom<0)){
+      timer=setTimeout(watch,1500);return;
+    }
+    if(choices.length){
+      backup=new Image();
+      backup.onload=()=>{
+        if(backup.naturalWidth<8||backup.naturalHeight<8)return;
+        const url=backup.src;
+        stop();img.src=url;
+      };
+      backup.src=choices.shift();
+    }
+    timer=setTimeout(fallback,6000);
+  }
+  function next(){
+    if(settled)return;
+    if(backup)choices.unshift(backup.src);
+    stop();
+    if(!choices.length){fallback();return}
+    img.src=choices.shift();
+    timer=setTimeout(watch,item.kind==="novels"?1700:2600);
+  }
   img.onerror=next;
   img.onload=()=>{
     if(img.naturalWidth<8||img.naturalHeight<8){next();return}
+    stop();settled=true;
     if(loadedCovers.size>=500)loadedCovers.delete(loadedCovers.keys().next().value);
     loadedCovers.set(key(item),img.src);
   };
