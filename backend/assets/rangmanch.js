@@ -188,6 +188,7 @@ function enhanceDetail(item){
   let season,episode;
   if(["series","anime"].includes(item.kind)){
     season=number("Season","season",999);episode=number("Episode","episode",99999);
+      if(!record.season&&item.season)season.value=item.season;
   }
   const list=field(form,"Collection",node("input",""));
   list.placeholder="Weekend picks";list.maxLength=48;list.value=record.list||"";

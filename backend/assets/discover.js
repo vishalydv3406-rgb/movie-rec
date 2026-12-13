@@ -374,7 +374,8 @@ function openItem(item){
   el("related").href="/?similar="+encodeURIComponent(item.id);
   const suffix={music:"official music video",novels:"book review",anime:"anime official trailer",series:"TV series official trailer"}[item.kind]||"official trailer";
   const link=el("play");
-  link.href="https://www.youtube.com/results?search_query="+encodeURIComponent([item.title,item.subtitle,suffix].join(" "));
+  const seasonLabel=item.kind==="series"&&item.subtitle?.match(/^Season \d+/)?.[0];
+  link.href="https://www.youtube.com/results?search_query="+encodeURIComponent([item.title,seasonLabel||item.subtitle,suffix].join(" "));
   link.textContent="Search YouTube · "+(item.kind==="music"?"Music video":item.kind==="novels"?"Book review":"Trailer");
   function direct(url){
     if(selected===item && /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(url)){
@@ -386,7 +387,7 @@ function openItem(item){
   if(["films","cinema","series"].includes(item.kind)){
     api("trailer/"+item.kind+"/"+encodeURIComponent(item.id)).then(async data=>{
       if(selected===item)showCredits(item,data);
-      if(data.video)direct("https://www.youtube.com/watch?v="+data.video);
+      if(data.video&&!seasonLabel)direct("https://www.youtube.com/watch?v="+data.video);
       else if(item.kind==="films"){
         const response=await fetch("/movie/id/"+item.id);
         if(response.ok)direct((await response.json()).trailer_url);
@@ -423,6 +424,7 @@ function fallback(q){
 }
 const searches=new Map();
 function lookupCatalog(path){
+  if(path.startsWith("discover/series?"))path+="&seasons=1";
   const old=searches.get(path);
   if(old&&old.until>Date.now())return old.promise.then(structuredCloneSafe);
   if(searches.size>=48)searches.delete(searches.keys().next().value);

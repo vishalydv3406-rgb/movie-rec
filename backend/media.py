@@ -1,5 +1,6 @@
 """On-demand public searches and private browser library."""
 
+import asyncio
 import os
 import re
 import unicodedata
@@ -231,6 +232,68 @@ def films(
     }
 
 
+_SEASON = re.compile(
+    r"^(.+?)(?:[\s:–-]+(season|s)\s*[:.-]?\s*|\s+)(0?[1-9]\d?)$",
+    re.IGNORECASE,
+)
+
+
+async def search_series(client, query):
+    """Resolve season suffixes without treating a real numbered show as a season."""
+
+    async def shows(title):
+        response = await client.get(SOURCES["series"], params={"q": title})
+        response.raise_for_status()
+        return response.json()
+
+    match = _SEASON.fullmatch(query)
+    if not match:
+        return parse("series", await shows(query))
+    title = match[1].strip()
+    number = int(match[3])
+    if match[2]:
+        original = []
+        base = await shows(title)
+    else:
+        raw, base = await asyncio.gather(shows(query), shows(title), return_exceptions=True)
+        if isinstance(raw, Exception) and isinstance(base, Exception):
+            raise raw
+        original = [] if isinstance(raw, Exception) else raw
+        if any(normalize_title(h["show"]["name"]) == normalize_title(query) for h in original):
+            return parse("series", original)
+        if isinstance(base, Exception):
+            return parse("series", original)
+    matches = [h for h in base if normalize_title(h["show"]["name"]) == normalize_title(title)]
+    if not matches:
+        return parse("series", original or base)
+    results = parse("series", matches)
+    if not results:
+        return []
+    item = results[0]
+    show_id = matches[0]["show"]["id"]
+    try:
+        response = await client.get(f"https://api.tvmaze.com/shows/{int(show_id)}/seasons", timeout=3)
+        response.raise_for_status()
+        season = next((s for s in response.json() if s["number"] == number), None)
+    except (httpx.HTTPError, TypeError, KeyError, ValueError):
+        item["why"] = "Showing the series · Season details unavailable"
+        return results
+    if season is None:
+        item["why"] = f"Season {number} isn't listed · Showing the series"
+        return results
+    item["season"] = number
+    details = [f"Season {number}"]
+    if year := (season.get("premiereDate") or "")[:4]:
+        details.append(year)
+    if count := season.get("episodeOrder"):
+        details.append(f"{count} episodes")
+    item["subtitle"] = " · ".join(details)
+    if poster := image_url((season.get("image") or {}).get("medium")):
+        item["backup"] = item["poster"] or item["backup"]
+        item["poster"] = poster
+    return results
+
+
 # Only shared, unauthenticated catalog responses belong here.
 _recent: OrderedDict[str, tuple[float, list]] = OrderedDict()
 
@@ -253,7 +316,7 @@ async def discover_external(kind: External, q: str = Query(min_length=1, max_len
         )
     elif kind == "music":
         params = dict(term=q, entity="song", limit=48, explicit="No")
-    name = cache.key("discovery", "covers3", kind, q.casefold())
+    name = cache.key("discovery", "seasons1" if kind == "series" else "covers3", kind, q.casefold())
     hit = _recent.get(name)
     if hit and hit[0] > monotonic():
         _recent.move_to_end(name)
@@ -267,9 +330,12 @@ async def discover_external(kind: External, q: str = Query(min_length=1, max_len
                     "User-Agent": "VishalRangmanch/3.0 (https://github.com/vishalydv3406-rgb/movie-rec)"
                 },
             ) as client:
-                res = await client.get(url, params=params)
-                res.raise_for_status()
-                result = parse(kind, res.json())
+                if kind == "series":
+                    result = await search_series(client, q)
+                else:
+                    res = await client.get(url, params=params)
+                    res.raise_for_status()
+                    result = parse(kind, res.json())
         except (httpx.HTTPError, TypeError, KeyError, ValueError, AttributeError):
             raise HTTPException(502, "Catalog temporarily unavailable") from None
         await run_in_threadpool(cache.write, name, result, 900)

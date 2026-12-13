@@ -94,6 +94,33 @@ def test_discovery(client):
         assert client.get("/api/v1/trailer/films/862").json()["video"] == "abcdefghijk"
 
 
+def test_numbered_series(client):
+    async def get(self, url, **kwargs):
+        if url.endswith("/39868/seasons"):
+            payload = [{"number": 2, "premiereDate": "2020-10-23", "episodeOrder": 10}]
+        else:
+            name = kwargs["params"]["q"].lower()
+            titles = {"mirzapur": "Mirzapur", "station 19": "Station 19", "station": "Station"}
+            payload = (
+                [{"show": {"name": titles[name], "id": 39868, "externals": {"imdb": "tt6473300"}}}]
+                if name in titles
+                else []
+            )
+        return httpx.Response(200, request=httpx.Request("GET", url), json=payload)
+
+    def search(q):
+        return client.get("/api/v1/discover/series", params={"q": q}).json()["items"][0]
+
+    with patch.object(httpx.AsyncClient, "get", get):
+        for query in ["mirzapur 2", "Mirzapur season 2", "Mirzapur S02", "mirzapur s 2"]:
+            result = search(query)
+            assert result["title"] == "Mirzapur" and result["season"] == 2
+            assert result["subtitle"] == "Season 2 · 2020 · 10 episodes"
+        assert search("Station 19")["title"] == "Station 19"
+        assert "isn't listed" in search("Mirzapur 9")["why"]
+        assert "season" not in search("Mirzapur")
+
+
 def test_device_mode(client, monkeypatch):
     monkeypatch.setenv("VERCEL", "1")
     monkeypatch.delenv("JWT_SECRET", raising=False)
