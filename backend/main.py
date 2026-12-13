@@ -102,6 +102,10 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
             and path.startswith(("/api/v1/discover/", "/api/v1/trailer/", "/api/v1/explore/film/"))
         ):
             response.headers["Cache-Control"] = "private, max-age=600"
+            if path.startswith("/api/v1/discover/"):
+                response.headers["Vercel-CDN-Cache-Control"] = (
+                    "public, s-maxage=600, stale-while-revalidate=3600"
+                )
         elif path.startswith("/api/v1/"):
             response.headers["Cache-Control"] = "no-store"
         elif path == "/" and response.status_code == 200 and request.method == "GET":

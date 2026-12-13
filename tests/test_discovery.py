@@ -37,6 +37,8 @@ def test_connections():
 
 
 def test_group():
+    normalized = explore(Explore(people=["Spider Man (2002)", "Interstellar (2014)"]))
+    assert normalized["participants"] == ["Spider-Man", "Interstellar"]
     group = ["Toy Story", "Interstellar"]
     data = explore(Explore(people=group))
     assert data["participants"] == group and data["items"]

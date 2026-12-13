@@ -59,7 +59,7 @@ let previous=null;
 function ask(group=false,refine=false){
   modal(group?"Group picks":"Ask Rangmanch");
   if(!group)panel.append(action("Start a conversation",chat));
-  panel.append(node("p",group?"Enter one favourite archive film per person, one per line. The least satisfied member gets 45% of the vote.":"Describe a film, a feeling or a time limit. This assistant searches the film archive."));
+  panel.append(node("p",group?"Enter 2–6 archive favourites, one per line or separated by commas. Include a year to distinguish remakes.":"Describe a film, a feeling or a time limit. This assistant searches the film archive."));
   const q=node(group?"textarea":"input","");
   q.maxLength=300;q.placeholder=group?"Interstellar\nToy Story":"Mind-bending films under 2 hours";
   q.ariaLabel=group?"Group favourites":"Your request";
@@ -88,11 +88,12 @@ function ask(group=false,refine=false){
   const value=node("small","");
   range.oninput=()=>value.textContent="Familiar ↔ Unexpected · "+range.value+"%";range.oninput();
   const form=node("form",""),run=node("button","Find picks","gold"),msg=node("p","");
+  run.type="submit";msg.setAttribute("role","alert");
   form.append(q,grid,value,range,run,msg);panel.append(form);q.focus();
   form.onsubmit=e=>{
     e.preventDefault();
-    const people=group?q.value.split("\n").map(t=>t.trim()).filter(Boolean):[];
-    if(group&&(people.length<2||people.length>6)){msg.textContent="Enter 2–6 titles.";return}
+    const people=group?q.value.trim().split(q.value.trim().includes("\n")?/\n/:/[,;]/).map(t=>t.trim()).filter(Boolean):[];
+    if(group&&(people.length<2||people.length>6)){msg.textContent="Enter 2–6 titles, for example Interstellar, Toy Story.";msg.scrollIntoView({block:"nearest"});return}
     recommend({query:group?"":q.value,mood:mood.value,language:lang.value,country:country.value,minutes:+time.value,minimum:+rating.value,model:model.value,family:family.checked,novelty:+range.value,people});
   };
 }
@@ -112,6 +113,12 @@ async function recommend(request){
   el("heading").textContent=request.people?.length?"Group picks":request.mood||"Picked for you";
   el("grid").replaceChildren(...Array.from({length:6},()=>node("div","","skeleton")));
   el("note").textContent="Matching themes across the archive…";
+  const heading=el("heading");
+  heading.tabIndex=-1;
+  heading.focus({preventScroll:true});
+  heading.scrollIntoView({block:"start"});
+  const refine=()=>ask(!!request.people?.length,true);
+  previous={owner:entries,label:request.query||request.people?.join(" + ")||"Your filters",request};
   try{
     const result=await api("explore",{seeds,exclude,...request});
     if(sequence!==req)return;
@@ -123,12 +130,15 @@ async function recommend(request){
       const b=action(labels[link.kind]+" · "+link.query,()=>choose(link.kind,link.query));
       b.title=link.why;el("connections").append(b);
     }
-    el("note").textContent=items.length?(label||"Rate archive films to personalise these picks."):"No matches. Try a longer runtime or fewer filters.";
-    el("note").append(" ",action("Refine",()=>ask(!!result.participants.length,true)));
-    el("heading").scrollIntoView({block:"nearest"});
+    el("note").textContent=items.length?items.length+" picks · "+(label||"Rate archive films to personalise these picks."):"No matches. Try a longer runtime or fewer filters.";
+    el("note").append(" ",action("Refine",refine));
+    if(!items.length)el("note").append(" ",action("Clear filters",()=>recommend({})));
   }catch(e){
     if(req!==sequence)return;
-    draw();el("note").textContent=e.status===422?"Check your filters and use exact archive titles for group picks.":e.message;
+    draw();
+    el("note").textContent=e.status===422?(request.people?.length?"One or more titles weren’t found in the film archive. Check spelling or try another favourite.":"Check your filters and try again."):"Picks couldn’t load. "+e.message;
+    el("note").append(" ",action("Edit picks",refine));
+    if(e.status!==422)el("note").append(" ",action("Retry",()=>recommend(request)));
   }
 }
 

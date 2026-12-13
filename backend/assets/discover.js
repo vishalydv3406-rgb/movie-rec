@@ -172,30 +172,59 @@ function node(tag,value,cls){
   if(cls)n.className=cls;
   return n;
 }
+const loadedCovers=new Map();
+function titleArt(item){
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  const h=item.kind==="music"?240:360;
+  svg.setAttribute("viewBox","0 0 240 "+h);
+  function shape(tag,attrs,value=""){
+    const s=document.createElementNS(svg.namespaceURI,tag);
+    for(const [name,v] of Object.entries(attrs))s.setAttribute(name,v);
+    s.textContent=value;svg.append(s);
+  }
+  const tint=[...item.title].reduce((a,c)=>(a*31+c.codePointAt(0))%360,0);
+  shape("rect",{width:240,height:h,fill:"hsl("+tint+",34%,19%)"});
+  for(let i=0;i<13;i++)shape("circle",{cx:180-i*6,cy:18+i*5,r:90-i*4,stroke:"#ffda92","stroke-opacity":.52,fill:"none"});
+  shape("rect",{x:10,y:10,width:220,height:h-20,stroke:"#ffe5b0",fill:"none"});
+  const label={x:22,fill:"#fff1cc","font-family":"sans-serif","font-size":10,"letter-spacing":1};
+  shape("text",{...label,y:34},labels[item.kind]?.toUpperCase()||"RANGMANCH");
+  const lines=item.title.match(/.{1,15}(?:\s|$)|.{1,15}/gu)||[];
+  lines.slice(0,4).forEach((line,n)=>shape("text",{x:22,y:h-46-(Math.min(lines.length,4)-n-1)*24,fill:"#fff6df","font-size":line.length>12?17:22,"font-weight":"bold","font-family":"Georgia,serif"},line.trim()));
+  shape("text",{...label,y:h-22},"VISHAL RANGMANCH");
+  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+}
 function coverImage(item,lazy=false){
   const src=item.poster||"";
-  const urls=[src,item.backup];
+  const urls=[loadedCovers.get(key(item)),src,item.backup];
   const imdb=/^tt\d+$/.test(item.id)?item.id:src.match(/\/(tt\d+)\/img/)?.[1];
-  if(imdb)urls.push("https://images.metahub.space/poster/medium/"+imdb+"/img");
+  if(imdb)urls.push("https://images.metahub.space/poster/small/"+imdb+"/img","https://images.metahub.space/poster/medium/"+imdb+"/img");
   if(item.kind==="music")urls.push(src.replace("300x300bb","100x100bb"));
   if(item.kind==="anime")urls.push(src.replace("/medium.","/small."));
-  if(item.kind==="novels"&&/^OL\d+W$/.test(item.id))urls.push("https://covers.openlibrary.org/b/olid/"+item.id+"-M.jpg?default=false");
+  if(item.kind==="novels")urls.push(src.replace("-M.jpg","-S.jpg"));
   const choices=[...new Set(urls.filter(url=>url?.startsWith("https://")))];
-  if(!choices.length)return null;
   const img=new Image();
   img.alt="";img.decoding="async";img.loading=lazy?"lazy":"eager";
-  img.onerror=()=>{
+  function next(){
     if(choices.length){img.src=choices.shift();return}
-    img.remove();
+    img.onerror=img.onload=null;
+    img.dataset.fallback="title";img.title="Original artwork unavailable";
+    img.src=titleArt(item);
+  }
+  img.onerror=next;
+  img.onload=()=>{
+    if(img.naturalWidth<8||img.naturalHeight<8){next();return}
+    if(loadedCovers.size>=500)loadedCovers.delete(loadedCovers.keys().next().value);
+    loadedCovers.set(key(item),img.src);
   };
-  img.src=choices.shift();
+  next();
   return img;
 }
 function card(item,i){
   const btn=node("button","","film "+item.kind);
   const cover=node("div","","art");
   cover.append(node("em",item.title));
-  const img=coverImage(item,i>=4);
+  const img=coverImage(item,i>=6);
+  img.fetchPriority=i<6?"high":"low";
   if(img)cover.append(img);
   btn.append(cover,node("strong",item.title),
     node("small",[item.approximate?"Close match":"",(kind==="all" || browsingLibrary)?labels[item.kind]:"",item.subtitle,item.rating?"★ "+Number(item.rating).toFixed(1)+"/10":""].filter(Boolean).join(" · ")),
@@ -359,6 +388,18 @@ function fallback(q){
   link.rel="noopener noreferrer";
   el("note").append(" ",link);
 }
+const searches=new Map();
+function lookupCatalog(path){
+  const old=searches.get(path);
+  if(old&&old.until>Date.now())return old.promise.then(structuredCloneSafe);
+  if(searches.size>=48)searches.delete(searches.keys().next().value);
+  const promise=api(path).catch(err=>{searches.delete(path);throw err});
+  searches.set(path,{promise,until:Date.now()+300000});
+  return promise.then(structuredCloneSafe);
+}
+function structuredCloneSafe(result){
+  return {...result,items:result.items.map(item=>({...item}))};
+}
 async function acrossCatalogs(q,req){
   const catalogs=Object.keys(labels);
   let remaining=catalogs.length;
@@ -366,7 +407,7 @@ async function acrossCatalogs(q,req){
   el("heading").textContent="Search results";
   await Promise.all(catalogs.map(async source=>{
     try{
-      const result=await api("discover/"+source+"?q="+encodeURIComponent(q));
+      const result=await lookupCatalog("discover/"+source+"?q="+encodeURIComponent(q));
       if(sequence!==req)return;
       for(const item of result.items.slice(0,8)){
         const uid=["films","cinema"].includes(source)?item.title.toLowerCase()+"|"+item.subtitle:key(item);
@@ -416,7 +457,7 @@ async function browse(more=false){
   try{
     const params=new URLSearchParams({q});
     if(catalog==="films"){params.set("offset",page);params.set("minimum",el("minimum").value)}
-    const data=await api("discover/"+catalog+"?"+params);
+    const data=await lookupCatalog("discover/"+catalog+"?"+params);
     if(req!==sequence)return;
     items.push(...data.items);
     page=items.length;
@@ -436,6 +477,11 @@ async function browse(more=false){
 }
 document.querySelectorAll("[data-kind]").forEach(button=>button.onclick=()=>{
   kind=button.dataset.kind;
+  const host={series:"static.tvmaze.com",novels:"covers.openlibrary.org",music:"is1-ssl.mzstatic.com",anime:"media.kitsu.app"}[kind];
+  if(host&&!el("connect-"+kind)){
+    const hint=document.createElement("link");hint.id="connect-"+kind;hint.rel="preconnect";
+    hint.href="https://"+host;document.head.append(hint);
+  }
   document.querySelectorAll("[data-kind]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
   input.placeholder=kind==="all"?"Search all catalogs…":"Search "+labels[kind].toLowerCase()+"…";
   el("suggestions").replaceChildren();

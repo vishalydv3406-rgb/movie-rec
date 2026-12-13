@@ -3,9 +3,11 @@
 import os
 import re
 import unicodedata
+from collections import OrderedDict
 from difflib import SequenceMatcher
 from functools import lru_cache
 from heapq import nlargest
+from time import monotonic
 from typing import Literal
 from urllib.parse import quote, urlparse
 
@@ -37,6 +39,11 @@ def image_url(value):
     try:
         u = urlparse(value or "")
         host = u.hostname or ""
+        if re.fullmatch(
+            r"https://books\.google\.com/books/content\?vid=ISBN[0-9X]{10,13}&printsec=frontcover&img=1&zoom=1",
+            value or "",
+        ):
+            return value
         if u.scheme == "https" and any(
             host == domain or host.endswith("." + domain)
             for domain in ("tvmaze.com", "kitsu.app", "mzstatic.com", "openlibrary.org", "metahub.space")
@@ -50,7 +57,9 @@ def image_url(value):
 def parse(kind, data):
     results = []
 
-    def add(identifier, title, subtitle, poster, rating=None, video=None, minutes=None, genres=None):
+    def add(
+        identifier, title, subtitle, poster, rating=None, video=None, minutes=None, genres=None, backup=None
+    ):
         identifier = str(identifier or "").split("/")[-1]
         if not title or not re.fullmatch(r"[\w-]{1,64}", identifier):
             return
@@ -61,6 +70,7 @@ def parse(kind, data):
                 title=title[:500],
                 subtitle=str(subtitle or "")[:320],
                 poster=image_url(poster)[:1024],
+                backup=image_url(backup)[:1024],
                 rating=rating,
                 minutes=minutes,
                 genres=genres or [],
@@ -79,6 +89,7 @@ def parse(kind, data):
                 s.get("rating", {}).get("average"),
                 minutes=s.get("averageRuntime") or s.get("runtime"),
                 genres=s.get("genres"),
+                backup=(s.get("image") or {}).get("original"),
             )
     elif kind == "cinema":
         for film in data["metas"]:
@@ -92,21 +103,43 @@ def parse(kind, data):
                 row["id"],
                 a["canonicalTitle"],
                 (a.get("startDate") or "")[:4],
-                (a.get("posterImage") or {}).get("medium"),
+                (a.get("posterImage") or {}).get("medium") or (a.get("posterImage") or {}).get("small"),
                 round(float(a["averageRating"]) / 10, 1) if a.get("averageRating") else None,
                 a.get("youtubeVideoId"),
                 minutes=a.get("episodeLength"),
+                backup=(a.get("posterImage") or {}).get("large"),
             )
     elif kind == "novels":
         for b in data["docs"]:
             author = ", ".join((b.get("author_name") or [])[:2])
+            isbn = next(
+                (
+                    v
+                    for v in b.get("isbn") or []
+                    if isinstance(v, str) and re.fullmatch(r"\d{13}|\d{9}[\dX]", v)
+                ),
+                None,
+            )
+            google = (
+                f"https://books.google.com/books/content?vid=ISBN{isbn}&printsec=frontcover&img=1&zoom=1"
+                if isbn
+                else ""
+            )
+            edition = b.get("cover_edition_key")
+            alternate = (
+                f"https://covers.openlibrary.org/b/olid/{edition}-M.jpg?default=false" if edition else ""
+            )
+            cover = (
+                f"https://covers.openlibrary.org/b/id/{b['cover_i']}-M.jpg?default=false"
+                if b.get("cover_i")
+                else ""
+            )
             add(
                 b["key"],
                 b.get("title"),
                 author or b.get("first_publish_year"),
-                f"https://covers.openlibrary.org/b/id/{b['cover_i']}-M.jpg?default=false"
-                if b.get("cover_i")
-                else "",
+                cover or google or alternate,
+                backup=google if cover and google else alternate,
             )
     else:
         for item in data["results"]:
@@ -116,7 +149,10 @@ def parse(kind, data):
                 item.get("trackId"),
                 item.get("trackName"),
                 item.get("artistName") if kind == "music" else (item.get("releaseDate") or "")[:4],
-                (item.get("artworkUrl100") or "").replace("100x100bb", "300x300bb"),
+                (item.get("artworkUrl100") or item.get("artworkUrl60") or "").replace(
+                    "100x100bb", "300x300bb"
+                ),
+                backup=item.get("artworkUrl60"),
                 minutes=round(item["trackTimeMillis"] / 60000, 1) if item.get("trackTimeMillis") else None,
                 genres=[item["primaryGenreName"]] if item.get("primaryGenreName") else [],
             )
@@ -195,6 +231,10 @@ def films(
     }
 
 
+# Only shared, unauthenticated catalog responses belong here.
+_recent: OrderedDict[str, tuple[float, list]] = OrderedDict()
+
+
 @router.get("/discover/{kind}")
 async def discover_external(kind: External, q: str = Query(min_length=1, max_length=120, pattern=r"\S")):
     q = q.strip()
@@ -208,12 +248,16 @@ async def discover_external(kind: External, q: str = Query(min_length=1, max_len
     elif kind == "novels":
         params = dict(
             q=f"({q}) AND subject:fiction",
-            fields="key,title,author_name,first_publish_year,cover_i",
+            fields="key,title,author_name,first_publish_year,cover_i,cover_edition_key,isbn",
             limit=48,
         )
     elif kind == "music":
         params = dict(term=q, entity="song", limit=48, explicit="No")
-    name = cache.key("discovery", kind, q.casefold())
+    name = cache.key("discovery", "covers3", kind, q.casefold())
+    hit = _recent.get(name)
+    if hit and hit[0] > monotonic():
+        _recent.move_to_end(name)
+        return {"items": hit[1], "total": len(hit[1])}
     result = await run_in_threadpool(cache.read, name)
     if result is None:
         try:
@@ -229,6 +273,10 @@ async def discover_external(kind: External, q: str = Query(min_length=1, max_len
         except (httpx.HTTPError, TypeError, KeyError, ValueError, AttributeError):
             raise HTTPException(502, "Catalog temporarily unavailable") from None
         await run_in_threadpool(cache.write, name, result, 900)
+    if result:
+        _recent[name] = (monotonic() + 600, result)
+        if len(_recent) > 192:
+            _recent.popitem(last=False)
     return {"items": result, "total": len(result)}
 
 

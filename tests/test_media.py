@@ -7,6 +7,26 @@ from backend.media import parse
 from .conftest import headers, signup
 
 
+def test_cover_alternates():
+    book = {"key": "/works/OL1W", "title": "Novel", "isbn": ["invalid", "9781647221911"]}
+    item = parse("novels", {"docs": [book]})[0]
+    assert item["poster"].startswith("https://books.google.com/books/content?vid=ISBN9781647221911")
+    book["cover_i"] = 12
+    with_cover = parse("novels", {"docs": [book]})[0]
+    assert with_cover["backup"] == item["poster"]
+    assert "/id/12-M.jpg" in with_cover["poster"]
+    anime = {
+        "id": 1,
+        "attributes": {
+            "canonicalTitle": "Anime",
+            "posterImage": {"small": "https://media.kitsu.app/small.jpg"},
+        },
+    }
+    assert parse("anime", {"data": [anime]})[0]["poster"].endswith("small.jpg")
+    track = {"trackId": 1, "trackName": "Title", "artworkUrl60": "https://is1-ssl.mzstatic.com/cover.jpg"}
+    assert parse("music", {"results": [track]})[0]["poster"] == track["artworkUrl60"]
+
+
 def test_media_accounts(client):
     alice = headers(signup(client))
     bob = headers(signup(client, "bob"))

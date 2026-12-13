@@ -263,7 +263,18 @@ def explore(body: Explore):
 
     def lookup(title):
         name = title.strip(" .!?\"'").casefold()
-        return next((f.id for t, f in searchable()[1] if t == name), None)
+        exact = next((f.id for t, f in searchable()[1] if t == name), None)
+        if exact is not None:
+            return exact
+        from .media import normalize_title, title_index
+
+        year = re.search(r"\s+\(?(\d{4})\)?$", name)
+        term = normalize_title(name[: year.start()] if year else name)
+        if not term:
+            return None
+        return next(
+            (f.id for t, f in title_index() if t == term and (not year or f.year == int(year[1]))), None
+        )
 
     match = re.search(
         r"(?:like|similar to|watched|loved)\s+([^.,!?]+?)(?=\s+(?:under|within|less than)\b|[.,!?]|$)", q
