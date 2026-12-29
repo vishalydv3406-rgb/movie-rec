@@ -213,7 +213,7 @@ function chat(){
   const log=node("div","","stack"),form=node("form","","stack"),q=node("input",""),ai=node("input","");
   const turns=[];let context={},last=[];
   ai.type="checkbox";
-  if(features.ai&&profile&&!vault)field(form,"Use generative AI · Share chat and film shortlist with OpenAI, potentially via Vercel AI Gateway",ai);
+  if(features.ai&&profile&&!vault)field(form,"Use generative AI · Share chat and film shortlist with OpenAI, via the configured Neon or Vercel gateway or directly",ai);
   else if(features.ai)form.append(action("Sign in for generative AI",()=>{studio.close();el("login").click()}));
   else form.append(node("small","Archive mode · Generative AI unavailable"));
   q.maxLength=280;q.required=true;q.placeholder="Films like Interstellar";

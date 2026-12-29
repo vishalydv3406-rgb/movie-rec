@@ -23,16 +23,25 @@ def test_movie_schedule():
 def test_runtime_gateway(monkeypatch):
     from fastapi import Request
 
-    for key in ("OPENAI_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_OIDC_TOKEN", "VERCEL"):
+    for key in (
+        "OPENAI_API_KEY",
+        "AI_GATEWAY_API_KEY",
+        "VERCEL_OIDC_TOKEN",
+        "VERCEL",
+        "NEON_AI_GATEWAY_TOKEN",
+    ):
         monkeypatch.delenv(key, raising=False)
     req = Request({"type": "http", "headers": [(b"x-vercel-oidc-token", b"invocation")]})
     assert services.ai_config(req) is None
     monkeypatch.setenv("VERCEL", "1")
     assert services.ai_config(req)[1] == "invocation"
+    monkeypatch.setenv("NEON_AI_GATEWAY_TOKEN", "branch-secret")
+    monkeypatch.setenv("NEON_AI_GATEWAY_BASE_URL", "https://example.org/v1/")
+    assert services.ai_config(req) == ("https://example.org/v1", "branch-secret", "gpt-5-4-nano")
 
 
 def test_gateway(client, monkeypatch):
-    for key in ("OPENAI_API_KEY", "OPENAI_MODEL", "AI_GATEWAY_API_KEY"):
+    for key in ("OPENAI_API_KEY", "OPENAI_MODEL", "AI_GATEWAY_API_KEY", "NEON_AI_GATEWAY_TOKEN"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("VERCEL_OIDC_TOKEN", "example-secret")
     monkeypatch.setattr(services, "_ai_calls", [])

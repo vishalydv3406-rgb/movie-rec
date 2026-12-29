@@ -34,6 +34,12 @@ def configured(*names):
 def ai_config(request: Request):
     if configured("OPENAI_API_KEY", "OPENAI_MODEL"):
         return "https://api.openai.com/v1", os.environ["OPENAI_API_KEY"], os.environ["OPENAI_MODEL"]
+    if configured("NEON_AI_GATEWAY_TOKEN", "NEON_AI_GATEWAY_BASE_URL") and not os.getenv(
+        "AI_GATEWAY_API_KEY"
+    ):
+        url = os.environ["NEON_AI_GATEWAY_BASE_URL"].rstrip("/").removesuffix("/v1")
+        if url.startswith("https://"):
+            return url + "/v1", os.environ["NEON_AI_GATEWAY_TOKEN"], "gpt-5-4-nano"
     # Vercel rotates the deployed credential per invocation. Never cache or log it.
     oidc = (
         request.headers.get("x-vercel-oidc-token") if os.getenv("VERCEL") else os.getenv("VERCEL_OIDC_TOKEN")
@@ -209,15 +215,20 @@ def assistant(body: Chat, user: Owner, request: Request):
     messages = [dict(role="system", content=prompt + " Shortlist " + str(shortlist))] + [
         dict(role="user", content=t) for t in body.turns
     ]
+    params = dict(model=model, messages=messages, max_completion_tokens=320, store=False)
+    if model == "gpt-5-4-nano":
+        params = dict(model=model, messages=messages, max_completion_tokens=600, reasoning_effort="none")
     try:
         response = httpx.post(
             base + "/chat/completions",
             headers={"Authorization": "Bearer " + token},
-            json=dict(model=model, messages=messages, max_completion_tokens=320, store=False),
+            json=params,
             timeout=18,
         )
         if not response.is_success:
-            logging.getLogger("matinee").warning("Assistant provider returned HTTP %s", response.status_code)
+            logging.getLogger("matinee").warning(
+                "Assistant provider %s returned HTTP %s", model, response.status_code
+            )
         response.raise_for_status()
         text = response.json()["choices"][0]["message"]["content"]
         if not isinstance(text, str) or not text.strip():
