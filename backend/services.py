@@ -34,9 +34,7 @@ def configured(*names):
 def ai_config(request: Request):
     if configured("OPENAI_API_KEY", "OPENAI_MODEL"):
         return "https://api.openai.com/v1", os.environ["OPENAI_API_KEY"], os.environ["OPENAI_MODEL"]
-    if configured("NEON_AI_GATEWAY_TOKEN", "NEON_AI_GATEWAY_BASE_URL") and not os.getenv(
-        "AI_GATEWAY_API_KEY"
-    ):
+    if os.getenv("AI_PROVIDER") == "neon" and configured("NEON_AI_GATEWAY_TOKEN", "NEON_AI_GATEWAY_BASE_URL"):
         url = os.environ["NEON_AI_GATEWAY_BASE_URL"].rstrip("/").removesuffix("/v1")
         if url.startswith("https://"):
             return url + "/v1", os.environ["NEON_AI_GATEWAY_TOKEN"], "gpt-5-4-nano"

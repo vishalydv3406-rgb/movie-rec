@@ -35,6 +35,7 @@ def test_runtime_gateway(monkeypatch):
     assert services.ai_config(req) is None
     monkeypatch.setenv("VERCEL", "1")
     assert services.ai_config(req)[1] == "invocation"
+    monkeypatch.setenv("AI_PROVIDER", "neon")
     monkeypatch.setenv("NEON_AI_GATEWAY_TOKEN", "branch-secret")
     monkeypatch.setenv("NEON_AI_GATEWAY_BASE_URL", "https://example.org/v1/")
     assert services.ai_config(req) == ("https://example.org/v1", "branch-secret", "gpt-5-4-nano")

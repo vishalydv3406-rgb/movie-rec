@@ -210,21 +210,46 @@ function calendar(kind="movies"){
 }
 function chat(){
   modal("Discovery chat");
-  const log=node("div","","stack"),form=node("form","","stack"),q=node("input",""),ai=node("input","");
+  const log=node("div","","stack"),form=node("form","","stack"),q=node("input","");
   const turns=[];let context={},last=[];
-  ai.type="checkbox";
-  if(features.ai&&profile&&!vault)field(form,"Use generative AI · Share chat and film shortlist with OpenAI, via the configured Neon or Vercel gateway or directly",ai);
-  else if(features.ai)form.append(action("Sign in for generative AI",()=>{studio.close();el("login").click()}));
-  else form.append(node("small","Archive mode · Generative AI unavailable"));
+  let worker,cancel;
+  function dispose(){
+    worker?.terminate();worker=null;cancel?.();cancel=null;
+  }
+  studio.addEventListener("close",dispose,{once:true});
+  const choices={archive:"Archive matches",device:"On-device generative AI · 390 MB"};
+  if(features.ai&&profile&&!vault)choices.cloud="Cloud AI · Requires provider access";
+  const mode=options("Recommendation mode",choices,form);
+  const hint=node("small","");form.append(hint);
+  mode.onchange=()=>{
+    dispose();
+    turns.length=0;
+    hint.textContent=mode.value==="device"?"First send downloads SmolLM2 (~390 MB, cached when possible). Search runs on Rangmanch. Your browser generates an English explanation locally. Best on desktop.":
+      mode.value==="cloud"?"Shares new messages and shortlisted titles with OpenAI via the configured gateway. Requires an active cloud plan.":"Instant results from the film archive.";
+    send.textContent=mode.value==="device"?"Load model & send":"Send";
+  };
+  function explain(msg,text,pick){
+    return new Promise((resolve,reject)=>{
+      worker??=new Worker("/assets/local-ai.js?v=1",{type:"module"});
+      cancel=reject;
+      worker.onerror=reject;
+      worker.onmessage=({data})=>{
+        if(data.failed)reject();
+        else if(data.answer)resolve(data.answer);
+        else msg.textContent=data.writing?"Writing on this device…":"Loading model · "+data.progress+" MB";
+      };
+      worker.postMessage({query:text,film:[pick.title,pick.subtitle,...pick.genres,pick.minutes+" minutes"].join(", ")});
+    });
+  }
   q.maxLength=280;q.required=true;q.placeholder="Films like Interstellar";
   const send=node("button","Send","gold");
-  form.append(q,send);panel.append(node("p","Try a film or mood, then refine with “under 90 minutes”, “in Hindi” or “more”. Use “reset” to start over."),log,form);
+  mode.onchange();form.append(q,send);panel.append(node("p","Try a film or mood, then refine with “under 90 minutes”, “in Hindi” or “more”. Use “reset” to start over."),log,form);
   form.onsubmit=run(async e=>{
     e.preventDefault();if(send.disabled)return;
     const text=q.value.trim();if(!text)return;
     q.value="";
     if(text.toLowerCase()==="reset"){turns.length=0;last=[];context={};log.replaceChildren();return}
-    send.disabled=true;
+    send.disabled=true;mode.disabled=true;
     try{
       turns.push(text);log.append(node("strong",text));
       const more=/^(more|another|next)/i.test(text);
@@ -240,11 +265,21 @@ function chat(){
       last=more?[...last,...picks]:picks;
       const msg=node("p",picks.length?"Try "+picks[0].title+" · "+picks[0].why:"No matches. Try resetting your filters.");
       log.append(msg,strip(picks));
-      if(ai.checked&&picks.length){
+      if(mode.value==="device"&&picks.length&&form.isConnected&&studio.open){
+        const original=msg.textContent;
+        msg.textContent="Preparing on-device AI…";
+        const stop=action("Cancel generation",dispose);log.append(stop);
+        try{
+          const answer=await explain(msg,text,picks[0]);
+          msg.textContent=picks[0].title+" · On-device AI · "+answer;
+          send.textContent="Send";
+        }catch{dispose();msg.textContent=original+" · Local generation stopped or unavailable."}
+        finally{cancel=null;stop.remove()}
+      }else if(mode.value==="cloud"&&picks.length){
         const original=msg.textContent;msg.textContent="Writing your recommendation…";
         try{msg.textContent="AI · "+(await api("assistant",{turns:turns.slice(-6),ids:picks.map(i=>+i.id)})).answer}
-        catch(err){msg.textContent=original+(err.status===429?" · AI limit reached. Try again in a minute.":" · AI unavailable. Showing archive matches.")}
+        catch(err){msg.textContent=original+(err.status===429?" · AI limit reached. Try again in a minute.":" · Cloud AI unavailable. Try on-device generative AI.")}
       }
-    }finally{send.disabled=false;q.focus();form.scrollIntoView({block:"nearest"})}
+    }finally{send.disabled=false;mode.disabled=false;q.focus();form.scrollIntoView({block:"nearest"})}
   });q.focus();
 }
