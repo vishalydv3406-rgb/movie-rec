@@ -17,6 +17,13 @@ from .auth import Payload
 router = APIRouter(prefix="/api/v1/explore", tags=["Rangmanch"])
 ROOT = Path(__file__).parent
 MOODS = {
+    "Happy": ("Comedy Family", "joy friends laughter happiness"),
+    "Sad": ("Drama", "grief loss memories family"),
+    "Nostalgic": ("Drama Family", "childhood nostalgia youth memories"),
+    "Thrilled": ("Thriller Adventure", "danger pursuit escape"),
+    "Motivated": ("Drama Adventure", "dream success competition champion"),
+    "Relaxed": ("Comedy Family", "friendship holiday comfort"),
+    "Mind-blown": ("Science_Fiction Mystery Thriller", "psychological dreams twist reality mind"),
     "Feel good": ("Comedy Family", "friends joy friendship happiness"),
     "Mind bending": (
         "Mystery Thriller Science_Fiction",
@@ -138,7 +145,7 @@ def facets():
 
 
 def profile_card(f):
-    runtime, lang, genres, regions, _, _ = facets()[f.id]
+    runtime, lang, genres, regions, _, votes = facets()[f.id]
     return dict(
         kind="films",
         id=str(f.id),
@@ -150,6 +157,7 @@ def profile_card(f):
         language=lang,
         genres=genres,
         countries=regions,
+        archiveVotes=votes,
     )
 
 
@@ -192,6 +200,7 @@ def taste(body: Taste):
 
 
 class Explore(Payload):
+    genre: str = Field("", max_length=40)
     query: str = Field("", max_length=300)
     mood: str = Field("", max_length=32)
     minutes: int = Field(0, ge=0, le=1440)
@@ -222,10 +231,15 @@ def index():
 
 def intent(query):
     q = query.lower().replace("mind-bending", "mind bending").replace("sci-fi", "science fiction")
-    mood = next((name for name in MOODS if name.lower() in q), "")
+    q = re.sub(
+        r"\b(one|two|three) (?=hours?\b)", lambda m: {"one": "1 ", "two": "2 ", "three": "3 "}[m[1]], q
+    )
+    mood = next((name for name in MOODS if re.search(r"\b" + re.escape(name.lower()) + r"\b", q)), "")
     if not mood and re.search(r"unexpected ending|twist|psychological", q):
         mood = "Mind bending"
-    if not mood and re.search(r"cheer|happy|lighthearted|feel-good|uplifting", q):
+    if not mood and re.search(
+        r"cheer|happy|lighthearted|feel-good|uplifting|lonely|comfort|hostel friends", q
+    ):
         mood = "Feel good"
     if not mood and re.search(r"scary|creepy", q):
         mood = "Spooky"
@@ -258,6 +272,8 @@ def explore(body: Explore):
         q.replace("sci-fi", "science fiction").replace("comedies", "comedy").replace("mysteries", "mystery")
     )
     explicit = {g for g in GENRES if re.search(r"\b" + g.lower() + r"s?\b", normalized)}
+    if body.genre:
+        explicit = {body.genre}
     preferred.update(explicit)
     seeds = [i for i in body.seeds if i in positions]
 
@@ -277,7 +293,8 @@ def explore(body: Explore):
         )
 
     match = re.search(
-        r"(?:like|similar to|watched|loved)\s+([^.,!?]+?)(?=\s+(?:under|within|less than)\b|[.,!?]|$)", q
+        r"(?:like|similar to|watched|loved)\s+([^.,!?]+?)(?=\s+(?:under|within|less than|but|with)\b|[.,!?]|$)",
+        q,
     )
     anchor = lookup(match[1]) if match else (lookup(q) if not explicit and not mood else None)
     if anchor:
@@ -369,5 +386,47 @@ def explore(body: Explore):
         anchor=anchor,
         connections=details(anchor)["links"] if anchor else [],
         participants=[films[i].title for i in people],
+        sharedGenres=sorted(set.intersection(*(set(meta[i][2]) for i in people))) if people else [],
         model=body.model,
     )
+
+
+@router.get("/shelves")
+@lru_cache(maxsize=1)
+def shelves():
+    """Small editorial selections from the bundled snapshot, ranked by vote-adjusted score."""
+    from heapq import nlargest
+
+    films, _ = searchable()
+    groups = {
+        name: []
+        for name in (
+            "Bollywood essentials",
+            "Mind-bending films",
+            "Under 90 minutes",
+            "South Indian cinema",
+            "Hidden gems",
+        )
+    }
+    for mid, (runtime, lang, genres, _, _, votes) in facets().items():
+        f = films.get(mid)
+        if not f or not f.poster or votes < 10 or f.rating < 6:
+            continue
+        score = (f.rating - 6) * votes / (votes + 50)
+        for label, include in (
+            ("Bollywood essentials", lang == "hi"),
+            ("South Indian cinema", lang in {"te", "ta", "ml", "kn"}),
+            (
+                "Mind-bending films",
+                "Mystery" in genres and ("Thriller" in genres or "Science Fiction" in genres),
+            ),
+            ("Under 90 minutes", 60 <= runtime < 90),
+            ("Hidden gems", 20 <= votes < 150 and f.rating >= 7),
+        ):
+            if include:
+                groups[label].append((score, mid))
+    return {
+        label: [profile_card(films[i]) for _, i in nlargest(15, rows)]
+        for label, rows in groups.items()
+        if rows
+    }

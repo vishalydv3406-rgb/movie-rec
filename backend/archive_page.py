@@ -90,7 +90,7 @@ def archive_page(q: str = Query("", max_length=160), similar: int | None = Query
     for i, film in enumerate(matches):
         title = escape(film.title)
         loading = "eager" if i < 6 else "lazy"
-        priority = "auto" if i < 6 else "low"
+        priority = "auto" if i < 6 and (q or similar) else "low"
         images = artwork(film.id, film.poster)
         poster = (
             f'<img loading="{loading}" fetchpriority="{priority}" decoding="async" alt="" '
@@ -102,8 +102,12 @@ def archive_page(q: str = Query("", max_length=160), similar: int | None = Query
         cards.append(f"""<a class="film" data-id="{film.id}" data-year="{film.year}" data-rating="{film.rating}" href="/?similar={film.id}">
           <div><em>{title}</em>{poster}</div>
           <strong>{title}</strong><small>{film.year or "—"} · ★ {film.rating:.1f} · Find similar →</small></a>""")
+    home = similar is None and not q.strip()
     return TEMPLATE.substitute(
+        layout="home" if home else "",
+        rail="rail" if home else "",
         styles=STYLES,
+        symbols=(ASSETS / "symbols.svg").read_text(encoding="utf8"),
         device="true"
         if os.getenv("VERCEL")
         and not (os.getenv("DATABASE_URL", "").startswith("postgres") and os.getenv("JWT_SECRET"))

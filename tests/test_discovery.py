@@ -45,3 +45,18 @@ def test_group():
     assert not any(item["title"] in group for item in data["items"])
     with pytest.raises(HTTPException):
         explore(Explore(people=["unknown abc123", "Toy Story"]))
+
+
+def test_new_discovery_flows(client):
+    picks = explore(Explore(query="Suggest a Hindi comedy under two hours"))
+    assert picks["minutes"] == 119 and picks["items"]
+    assert all(
+        x["language"] == "hi" and "Comedy" in x["genres"] and 0 < x["minutes"] < 120 for x in picks["items"]
+    )
+    assert explore(Explore(query="Something like Interstellar but more emotional"))["anchor"] == 157336
+    group = explore(Explore(people=["Interstellar (2014)", "Inception (2010)"]))
+    assert group["participants"] == ["Interstellar", "Inception"]
+    assert "Adventure" in group["sharedGenres"]
+    rails = client.get("/api/v1/explore/shelves").json()
+    assert rails["Bollywood essentials"] and all(i["language"] == "hi" for i in rails["Bollywood essentials"])
+    assert rails["Under 90 minutes"] and all(0 < i["minutes"] < 90 for i in rails["Under 90 minutes"])

@@ -364,12 +364,12 @@ async def trailer(kind: Literal["films", "series", "cinema"], identifier: str):
             ids = [row.get("source") for row in meta.get("trailers", []) if row.get("type") == "Trailer"]
             ids.extend(row.get("ytId") for row in meta.get("trailerStreams", []))
             result = {"video": next((v for v in ids if v and re.fullmatch(r"[\w-]{11}", v)), None)}
-            for field in ("director", "cast", "genres", "runtime", "country"):
+            for field in ("director", "cast", "genres", "runtime", "country", "description"):
                 value = meta.get(field)
                 if isinstance(value, list):
                     result[field] = ", ".join(str(v) for v in value[:4])
                 elif isinstance(value, str):
-                    result[field] = value[:200]
+                    result[field] = value[: 650 if field == "description" else 200]
     except (httpx.HTTPError, TypeError, KeyError, ValueError, AttributeError):
         return {"video": None}
     await run_in_threadpool(cache.write, name, result, 86400)

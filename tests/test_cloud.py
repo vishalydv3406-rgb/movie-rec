@@ -29,7 +29,7 @@ def test_google(client, monkeypatch):
     monkeypatch.delenv("PUBLIC_ORIGIN", raising=False)
     monkeypatch.setenv("GOOGLE_CLIENT_ID", "example")
     monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test")
-    client.base_url = httpx.URL("https://testserver.example/")
+    client.base_url = "https://testserver.example/"
     start = client.get("/api/v1/google/start", follow_redirects=False)
     args = parse_qs(urlsplit(start.headers["location"]).query)
     assert args["redirect_uri"] == ["https://testserver.example/api/v1/google/callback"]

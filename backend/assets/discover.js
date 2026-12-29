@@ -263,6 +263,7 @@ function card(item,i){
     node("small",[item.approximate?"Close match":"",(kind==="all" || browsingLibrary)?labels[item.kind]:"",item.subtitle,item.rating?"★ "+Number(item.rating).toFixed(1)+"/10":""].filter(Boolean).join(" · ")),
     node("span","","tag"));
   btn.onclick=()=>openItem(item);
+  btn.media=item;
   if(item.why)btn.append(node("small",item.why,"why"));
   return btn;
 }
@@ -275,6 +276,7 @@ function badges(){
   });
 }
 function refresh(){
+  window.dispatchEvent(new Event('librarychange'));
   if(browsingLibrary){showLibrary();return}
   badges();
 }
@@ -284,6 +286,7 @@ function draw(){
   el("surprise").hidden=!items.length;
 }
 function showLibrary(){
+  window.resultsMode?.();
   el("connections").replaceChildren();
   sequence++;
   browsingLibrary=true;
@@ -328,10 +331,10 @@ function stars(){
   el("score").textContent=rating?"Your rating · "+rating+"/5 · Tap again to clear":"Your rating · Select a star";
   el("save").textContent=entry?.saved?"Remove from saved":"Save to library";
 }
-async function change(update){
+async function change(update,item=selected){
   if(busy)return;
   busy=true;
-  const item=selected, id=key(item), old=entries.get(id);
+  const id=key(item), old=entries.get(id);
   const record={...item,saved:old?.saved||false,score:old?.score||null,...update};
   delete record.why;
   el("saveStatus").textContent="Saving…";
@@ -358,12 +361,14 @@ async function change(update){
       el("saveStatus").textContent=vault?"Device profile updated.":profile?"Account updated.":persisted?"Updated on this device.":"Available until you leave this page.";
     }
     refresh();
-  }catch(e){el("saveStatus").textContent=e.message}
+    window.notice?.(update.score?"Rated "+item.title+" · "+update.score+"/5":update.saved?"Added to library":"score" in update?"Rating removed":"Removed from library");
+  }catch(e){el("saveStatus").textContent=e.message;window.notice?.(e.message)}
   finally{busy=false}
 }
 el("save").onclick=()=>change({saved:!entries.get(key(selected))?.saved});
 function openItem(item){
   selected=item;
+  window.present?.(item);
   enhanceDetail(item);
   el("kind").textContent=labels[item.kind].toUpperCase();
   el("title").textContent=item.title;
@@ -381,6 +386,7 @@ function openItem(item){
     if(selected===item && /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(url)){
       link.href=url; link.textContent="Watch trailer on YouTube ↗";
       embedTrailer(url.slice(-11));
+      if(item===window.playRequest&&detail.open)el('video').querySelector('button')?.click();
     }
   }
   if(item.video)direct("https://www.youtube.com/watch?v="+item.video);
@@ -394,7 +400,7 @@ function openItem(item){
       }
     }).catch(()=>{});
   }
-  el("detail").showModal();
+  if(!el("detail").open)el("detail").showModal();
   el("detail").scrollTop=0;
 }
 el("surprise").onclick=()=>{if(items.length)openItem(items[Math.floor(Math.random()*items.length)])};
@@ -404,13 +410,14 @@ input.oninput=()=>{
   clearTimeout(suggestTimer);
   const q=input.value.trim();
   el("suggestions").replaceChildren();
-  if(q.length<2 || !["all","films"].includes(kind))return;
+  if(q.length<2)return;
+  const source=kind==="all"?"films":kind;
   suggestTimer=setTimeout(async()=>{
     try{
-      const data=await api("discover/films?limit=7&fuzzy=false&q="+encodeURIComponent(q));
-      if(input.value.trim()===q && document.activeElement===input)
-        el("suggestions").replaceChildren(...data.items.map(item=>action(item.title+" · "+item.subtitle,()=>{
-          input.value=item.title;el("suggestions").replaceChildren();openItem(item);
+      const data=await lookupCatalog("discover/"+source+"?"+(source==="films"?"limit=7&fuzzy=false&":"")+"q="+encodeURIComponent(q));
+      if(input.value.trim()===q && source===(kind==="all"?"films":kind) && document.activeElement===input)
+        el("suggestions").replaceChildren(...data.items.slice(0,6).map(item=>action(item.title+" · "+item.subtitle,()=>{
+          input.value=item.title;el("suggestions").replaceChildren();el("spot").close();openItem(item);
         },item)));
     }catch{/* Suggestions are optional. */}
   },230);
@@ -467,10 +474,11 @@ async function acrossCatalogs(q,req){
   }));
 }
 async function browse(more=false){
+  if(!more)window.resultsMode?.(input.value.trim());
   el("connections").replaceChildren();
   clearTimeout(suggestTimer);
   el("suggestions").replaceChildren();
-  if(!more && kind==="all" && /\b((under|within|less than)\s+\d|movies like |similar to |i just watched |recommend me |mind.bending movies)/i.test(input.value))
+  if(!more && kind==="all" && /\b((under|within|less than|up to)\s+(\d|(?:one|two|three) hours?)|(?:movies|films|something) like |feeling lonely|hostel friends|psychological thrillers|suggest (?:me |a )|similar to |i just watched |recommend me |mind.bending movies)/i.test(input.value))
     return recommend({query:input.value});
   const req=++sequence;
   const q=input.value.trim();
@@ -520,6 +528,7 @@ document.querySelectorAll("[data-kind]").forEach(button=>button.onclick=()=>{
   document.querySelectorAll("[data-kind]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
   input.placeholder=kind==="all"?"Search all catalogs…":"Search "+labels[kind].toLowerCase()+"…";
   el("suggestions").replaceChildren();
+  if(el("spot").open){input.focus();input.oninput();return}
   browse();
 });
 el("search").onsubmit=event=>{event.preventDefault();browse()};
@@ -529,6 +538,7 @@ for(const link of document.querySelectorAll("#grid .film")){
   const item={kind:"films",id:link.dataset.id,title:link.querySelector("strong").textContent,
     subtitle:Number(link.dataset.year)?link.dataset.year:"",poster:link.querySelector("img")?.src||"",backup:link.querySelector("img")?.dataset.backup||"",rating:Number(link.dataset.rating)};
   items.push(item);
+  link.media=item;
   link.firstElementChild.className="art";
   link.querySelector("small").textContent=[item.subtitle,"★ "+item.rating+"/10"].filter(Boolean).join(" · ");
   link.append(node("span","","tag"));

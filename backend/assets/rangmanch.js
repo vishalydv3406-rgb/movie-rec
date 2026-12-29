@@ -7,6 +7,7 @@ function action(text,fn,item){
   return b;
 }
 function modal(title){
+  el("spot").close();studio.dataset.view=title;
   el("feedback").textContent="";
   panel.replaceChildren(node("h2",title));
   studio.showModal();studio.scrollTop=0;
@@ -35,25 +36,7 @@ el("theme").onclick=()=>{
   theme(themes[(themes.indexOf(document.body.dataset.theme)+1)%3]);
   storage.set("rangmanch.theme",document.body.dataset.theme);
 };
-const slides=[
-  ["Interstellar",157336,"tt0816692"],["Spirited Away",129,"tt0245429"],
-  ["The Grand Budapest Hotel",120467,"tt2278388"],["The Matrix",603,"tt0133093"]
-];
-let slide=0,paused=matchMedia("(prefers-reduced-motion: reduce)").matches;
-function stage(){
-  const [title,id,imdb]=slides[slide];
-  el("stage").style.setProperty("--scene","url(https://images.metahub.space/background/medium/"+imdb+"/img)");
-  el("feature").textContent=title+" ↗";
-  el("feature").onclick=()=>openItem({kind:"films",id:String(id),title});
-  el("pause").textContent=paused?"▷":"Ⅱ";
-  el("pause").ariaLabel=paused?"Play slideshow":"Pause slideshow";
-}
-stage();
-el("pause").onclick=()=>{paused=!paused;stage()};
-el("next").onclick=()=>{slide=(slide+1)%slides.length;stage()};
-setInterval(()=>{if(!paused&&!document.hidden&&!document.querySelector("dialog[open],#bill:hover,#bill:focus-within"))el("next").click()},11000);
-
-const moods=["Feel good","Mind bending","Romantic","Adrenaline","Emotional","Spooky","Otherworldly"];
+const moods=["Happy","Sad","Nostalgic","Thrilled","Motivated","Relaxed","Mind-blown","Feel good","Mind bending","Romantic","Adrenaline","Emotional","Spooky","Otherworldly"];
 el("moods").append(action("✦ For you",()=>recommend({})),...moods.map(m=>action(m,()=>recommend({mood:m}))));
 let previous=null;
 function ask(group=false,refine=false){
@@ -68,6 +51,7 @@ function ask(group=false,refine=false){
     panel.append(node("p","Last request · "+last.label),action("Refine those results",()=>ask(false,true)));
   }
   const grid=node("div","","filters");
+  const genre=options("Genre",Object.fromEntries(["","Comedy","Action","Adventure","Drama","Family","Animation","Horror","Mystery","Romance","Science Fiction","Thriller","Crime","Documentary"].map(g=>[g,g||"Any genre"])),grid);
   const mood=options("Mood",Object.fromEntries(["",...moods].map(m=>[m,m||"Any mood"])),grid);
   const lang=options("Language",{"":"Any language",hi:"Hindi",en:"English",ko:"Korean",ja:"Japanese",ta:"Tamil",te:"Telugu",mr:"Marathi",ml:"Malayalam",es:"Spanish",fr:"French"},grid);
   const country=options("Production",{"":"Any country",IN:"India",US:"United States",JP:"Japan",KR:"South Korea",GB:"United Kingdom",FR:"France"},grid);
@@ -77,10 +61,10 @@ function ask(group=false,refine=false){
   const model=options("Ranking",{semantic:"Semantic",genre:"Genre only"},grid);
   if(group)model.disabled=true;
   const family=field(grid,"Family genre only",node("input",""));family.type="checkbox";
-  const range=node("input","");range.type="range";range.value=50;
+  const range=node("input","");range.type="range";range.ariaLabel="How unexpected should picks be?";range.value=50;
   if(refine&&last){
     const r=last.request;
-    q.value=group?r.people.join("\n"):r.query||"";
+    q.value=group?r.people.join("\n"):r.query||"";genre.value=r.genre||"";
     mood.value=r.mood||"";lang.value=r.language||"";country.value=r.country||"";
     time.value=r.minutes||"";rating.value=r.minimum||0;model.value=r.model||"semantic";
     family.checked=!!r.family;range.value=r.novelty??50;
@@ -89,16 +73,43 @@ function ask(group=false,refine=false){
   range.oninput=()=>value.textContent="Familiar ↔ Unexpected · "+range.value+"%";range.oninput();
   const form=node("form",""),run=node("button","Find picks","gold"),msg=node("p","");
   run.type="submit";msg.setAttribute("role","alert");
+  if(group){
+    const find=node("input",""),matches=node("div","","stack");
+    find.placeholder="Search to add a favourite…";find.ariaLabel="Add a group favourite";
+    let timer;
+    find.oninput=()=>{
+      clearTimeout(timer);matches.replaceChildren();
+      const term=find.value.trim();
+      if(term.length<2)return;
+      timer=setTimeout(async()=>{
+        try{
+          const rows=await lookupCatalog("discover/films?limit=4&q="+encodeURIComponent(term));
+          if(find.value.trim()!==term)return;
+          matches.replaceChildren(...rows.items.map(f=>{
+            const title=f.title+(f.subtitle?" ("+f.subtitle+")":"");
+            return action("+ "+title,()=>{
+              const lines=q.value.trim()?q.value.trim().split(/\n/):[];
+              if(lines.length>=6||lines.includes(title)){msg.textContent="Choose up to six different titles.";return}
+              q.value=[...lines,title].join("\n");msg.textContent="";find.value="";matches.replaceChildren();find.focus();
+            });
+          }));
+          if(!rows.items.length)matches.textContent="No archive matches";
+        }catch{if(find.value.trim()===term)matches.textContent="Search unavailable. Enter the title below."}
+      },200);
+    };
+    panel.append(find,matches);
+  }
   form.append(q,grid,value,range,run,msg);panel.append(form);q.focus();
   form.onsubmit=e=>{
     e.preventDefault();
     const people=group?q.value.trim().split(q.value.trim().includes("\n")?/\n/:/[,;]/).map(t=>t.trim()).filter(Boolean):[];
     if(group&&(people.length<2||people.length>6)){msg.textContent="Enter 2–6 titles, for example Interstellar, Toy Story.";msg.scrollIntoView({block:"nearest"});return}
-    recommend({query:group?"":q.value,mood:mood.value,language:lang.value,country:country.value,minutes:+time.value,minimum:+rating.value,model:model.value,family:family.checked,novelty:+range.value,people});
+    recommend({genre:genre.value,query:group?"":q.value,mood:mood.value,language:lang.value,country:country.value,minutes:+time.value,minimum:+rating.value,model:model.value,family:family.checked,novelty:+range.value,people});
   };
 }
 el("ask").onclick=()=>ask();el("group").onclick=()=>ask(true);
 async function recommend(request){
+  window.resultsMode?.(request.query);
   el("connections").replaceChildren();
   studio.close();detail.close();
   const req=++sequence;
@@ -122,8 +133,8 @@ async function recommend(request){
   try{
     const result=await api("explore",{seeds,exclude,...request});
     if(sequence!==req)return;
-    items=result.items;draw();
-    const label=[request.query,result.mood,result.language,request.country,result.minutes?result.minutes+" min max":"",
+    items=result.items;draw();window.recordPicks?.(result,request);
+    const label=[request.query,request.genre,result.mood,result.language,request.country,result.minutes?result.minutes+" min max":"",
       result.participants.join(" + ")||(!result.anchor&&seeds.length?seeds.length+" library favourites":"")].filter(Boolean).join(" · ");
     previous={owner:entries,label:label||"Audience favourites",request};
     for(const link of result.connections||[]){
@@ -146,14 +157,17 @@ function embedTrailer(id){
   const box=el("video");
   box.replaceChildren(action("▶ Play here",()=>{
     const player=node("iframe","");
-    player.src="https://www.youtube-nocookie.com/embed/"+id+"?autoplay=1";
-    player.allow="autoplay; fullscreen";player.title="Trailer";
-    box.replaceChildren(player);
+    player.src="https://www.youtube-nocookie.com/embed/"+id+"?autoplay=0";
+    player.allow="fullscreen";player.title="Trailer";
+    box.replaceChildren(player);player.scrollIntoView({block:"center"});
   }));
 }
-detail.onclose=()=>{el("video").replaceChildren();if(!detail.open)selected=null};
+detail.onclose=()=>{if(!detail.open){el("video").replaceChildren();selected=null;window.dismissFeature?.()}};
 function showCredits(item,data){
   if(data.director)item.director=data.director;
+  if(data.cast)item.cast=data.cast;
+  if(data.description)el("story").textContent=data.description;
+  window.rememberCredits?.(item);
   const text=[data.director&&"Directed by "+data.director,data.cast&&"Starring "+data.cast,data.country,data.runtime,data.genres];
   el("credits").replaceChildren(...text.filter(Boolean).map(t=>node("p",t)));
 }
@@ -216,7 +230,7 @@ function enhanceDetail(item){
   api("explore/film/"+item.id).then(data=>{
     if(selected!==item)return;
     const {similar,links,tagline,...film}=data;
-    Object.assign(item,film);poster(item);
+    Object.assign(item,film);poster(item);if(!el("story").textContent)el("story").textContent=tagline||"";
     const map=node("div","","map");
     for(const link of links)map.append(action(labels[link.kind]+" · "+link.query,()=>choose(link.kind,link.query)));
     const rail=node("div","","rail");rail.append(...similar.map(card));
@@ -290,7 +304,7 @@ async function dna(){
   panel.append(action("Export library & progress · unencrypted JSON",exportLibrary));
   const liked=[...entries.values()].filter(i=>i.kind==="films"&&(i.score>=4||(!i.score&&i.saved))).slice(-500);
   box.textContent="Save archive films or rate them 4–5 stars to build your taste profile.";
-  if(!liked.length)return;
+  if(!liked.length){box.prepend(node("h3","Your story starts here","personality"));box.append(action("Explore films to get started",()=>{studio.close();window.openSearch("films")}));return}
   try{
     const data=await api("explore/taste",{ids:liked.map(i=>+i.id)});
     if(owner!==entries)return;
@@ -305,7 +319,7 @@ async function dna(){
     const chart=node("div","","chart"),legend=node("div","");
     if(values.length>=3)radar(chart,values);
     values.forEach(([g,v],i)=>legend.append(action((i+1)+" · "+g+" "+Math.round(v/total*100)+"%",()=>recommend({query:g}))));
-    chart.append(legend);box.append(chart);
+    chart.append(legend);box.append(chart);window.insights?.(box,data.items,values);
   }catch{box.textContent="Genre profile unavailable."}
 }
 el("dna").onclick=dna;
@@ -313,7 +327,7 @@ if(/^#films=\d{1,10}(,\d{1,10}){0,39}$/.test(location.hash)){
   const req=++sequence;
   api("explore/taste",{ids:location.hash.slice(7).split(",").map(Number)}).then(data=>{
     if(req!==sequence)return;
-    items=data.items;el("heading").textContent="Shared films";
+    window.resultsMode?.();items=data.items;el("heading").textContent="Shared films";
     el("more").hidden=el("minimum").hidden=true;draw();
     if(items.length===1)openItem(items[0]);
   }).catch(()=>el("note").textContent="Cannot load shared films.");
