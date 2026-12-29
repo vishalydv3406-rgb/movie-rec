@@ -20,6 +20,17 @@ def test_movie_schedule():
     assert not list(listing("Cinemeta", {"metas": [{"released": "invalid", "name": "Title"}]}, date.today()))
 
 
+def test_runtime_gateway(monkeypatch):
+    from fastapi import Request
+
+    for key in ("OPENAI_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_OIDC_TOKEN", "VERCEL"):
+        monkeypatch.delenv(key, raising=False)
+    req = Request({"type": "http", "headers": [(b"x-vercel-oidc-token", b"invocation")]})
+    assert services.ai_config(req) is None
+    monkeypatch.setenv("VERCEL", "1")
+    assert services.ai_config(req)[1] == "invocation"
+
+
 def test_gateway(client, monkeypatch):
     for key in ("OPENAI_API_KEY", "OPENAI_MODEL", "AI_GATEWAY_API_KEY"):
         monkeypatch.delenv(key, raising=False)

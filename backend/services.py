@@ -31,10 +31,14 @@ def configured(*names):
     return all(os.getenv(n) for n in names)
 
 
-def ai_config():
+def ai_config(request: Request):
     if configured("OPENAI_API_KEY", "OPENAI_MODEL"):
         return "https://api.openai.com/v1", os.environ["OPENAI_API_KEY"], os.environ["OPENAI_MODEL"]
-    token = os.getenv("AI_GATEWAY_API_KEY") or os.getenv("VERCEL_OIDC_TOKEN")
+    # Vercel rotates the deployed credential per invocation. Never cache or log it.
+    oidc = (
+        request.headers.get("x-vercel-oidc-token") if os.getenv("VERCEL") else os.getenv("VERCEL_OIDC_TOKEN")
+    )
+    token = os.getenv("AI_GATEWAY_API_KEY") or oidc
     if token:
         return "https://ai-gateway.vercel.sh/v1", token, "openai/gpt-4.1-nano"
     return None
@@ -93,7 +97,7 @@ def features(request: Request):
         database=ready,
         google=cloud and google_ready(),
         origin=origin(),
-        ai=cloud and bool(ai_config()),
+        ai=cloud and bool(ai_config(request)),
         calendar=True,
     )
 
@@ -190,8 +194,8 @@ class Chat(auth.Payload):
 
 
 @router.post("/assistant")
-def assistant(body: Chat, user: Owner):
-    config = ai_config()
+def assistant(body: Chat, user: Owner, request: Request):
+    config = ai_config(request)
     if not config:
         raise HTTPException(503, "AI unavailable")
     if any(len(t) > 600 for t in body.turns):
@@ -212,6 +216,8 @@ def assistant(body: Chat, user: Owner):
             json=dict(model=model, messages=messages, max_completion_tokens=320, store=False),
             timeout=18,
         )
+        if not response.is_success:
+            logging.getLogger("matinee").warning("Assistant provider returned HTTP %s", response.status_code)
         response.raise_for_status()
         text = response.json()["choices"][0]["message"]["content"]
         if not isinstance(text, str) or not text.strip():
