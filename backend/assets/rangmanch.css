@@ -870,3 +870,6 @@ iframe {
     scroll-behavior: auto !important;
   }
 }
+.release {display:grid;gap:8px;border-top:1px solid var(--line);padding:16px 0}
+.release button{justify-content:start;text-align:left;width:100%;height:auto}
+.release a{font-size:14px;color:var(--ink);text-decoration:underline}

@@ -16,6 +16,8 @@ router = APIRouter()
 TEMPLATE = Template(Path(__file__).with_name("archive.html").read_text(encoding="utf8"))
 INDEX = Path(__file__).with_name("archive.json.gz")
 ASSETS = INDEX.parent / "assets"
+HERO = "https://images.metahub.space/background/medium/tt0816692/img"
+SYMBOLS = (ASSETS / "symbols.svg").read_text(encoding="utf8")
 STYLES = "\n".join((ASSETS / file).read_text(encoding="utf8") for file in ("cinema.css", "rangmanch.css"))
 
 
@@ -107,7 +109,12 @@ def archive_page(q: str = Query("", max_length=160), similar: int | None = Query
         layout="home" if home else "",
         rail="rail" if home else "",
         styles=STYLES,
-        symbols=(ASSETS / "symbols.svg").read_text(encoding="utf8"),
+        symbols=SYMBOLS,
+        hero=escape(
+            "/_vercel/image?url=https%3A%2F%2Fimages.metahub.space%2Fbackground%2Fmedium%2Ftt0816692%2Fimg&w=1280&q=75"
+            if os.getenv("VERCEL")
+            else HERO
+        ),
         device="true"
         if os.getenv("VERCEL")
         and not (os.getenv("DATABASE_URL", "").startswith("postgres") and os.getenv("JWT_SECRET"))

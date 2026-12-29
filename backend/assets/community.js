@@ -100,7 +100,7 @@ const club=run(async()=>{
   const box=node("div","","stack");
   panel.append(box);
   box.append(action("Discovery chat",chat),action("Group picks",()=>ask(true)));
-  if(features.calendar)box.append(action("Upcoming films",calendar));
+  if(features.calendar)box.append(action("Release calendar",()=>calendar()));
   if(!profile||vault||!features.cloud){
     box.append(node("p",features.cloud?"Sign in with a cloud account for voting, discussions and public playlists.":"Cloud features are unavailable. Local profiles and group picks still work."));
     if(!profile)box.append(action("Sign in",()=>{studio.close();el("login").click()}));
@@ -167,22 +167,44 @@ function invite(){
 restored.then(invite);
 el("account").addEventListener("close",()=>{if(profile)invite()});
 
-function calendar(){
-  modal("Upcoming films");
-  const box=node("div","","stack");panel.append(box);
+function calendar(kind="movies"){
+  modal("Release calendar");
+  const controls=node("div","","actions");
+  for(const [id,name] of [["movies","Movies"],["series","TV episodes"]]){
+    const btn=action(name,()=>calendar(id));btn.setAttribute("aria-pressed",String(kind===id));
+    if(kind===id)btn.classList.add("gold");
+    controls.append(btn);
+  }
+  const box=node("div","Loading dates…","stack");
+  box.role="status";
+  panel.append(controls,node("p",kind==="movies"?"Selected upcoming films · Dates vary by region and may change.":"US broadcast schedule · Next four days · TVmaze"),box);
   run(async()=>{
-    const response=await fetch("/home?category=upcoming");
-    if(!response.ok)throw Error("Release calendar unavailable.");
-    const releases=(await response.json()).filter(i=>i.release_date>=new Date().toISOString().slice(0,10)).sort((a,b)=>a.release_date.localeCompare(b.release_date));
-    if(!releases.length)box.textContent="No upcoming dates available.";
+    let releases;
+    try{releases=await api("releases?kind="+kind)}
+    catch{box.replaceChildren(node("p","Schedule temporarily unavailable."),action("Retry",()=>calendar(kind)));return}
+    if(!box.isConnected)return;
+    box.replaceChildren();
+    if(!releases.length)box.textContent="No upcoming dates in this feed. Try the other schedule.";
+    const sources=node("p","");
+    for(const region of ["Hindi","American"]){
+      for(const year of new Set(releases.filter(r=>r.source===region).map(r=>r.release_date.slice(0,4)))){
+        const a=node("a",region+" "+year+" · Wikipedia ↗");
+        a.href="https://en.wikipedia.org/wiki/List_of_"+region+"_films_of_"+year;
+        a.target="_blank";a.rel="noopener noreferrer";sources.append(a,"  ");
+      }
+    }
+    if(sources.childElementCount)box.append(sources);
     for(const i of releases){
+      const row=node("div","","release");
+      const date=new Date(i.release_date+"T12:00:00");
+      row.append(node("small",date.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})+" · "+i.source+(i.snapshot?" · Saved listing":"")));
       const download=node("a","Add release reminder");
       const day=i.release_date.replaceAll("-","");
-      const title=i.title.replace(/[\r\n,;\\]/g," ");
+      const title=i.label.replace(/[\r\n,;\\]/g," ");
       const stamp=new Date().toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
-      download.href="data:text/calendar;charset=utf-8,"+encodeURIComponent(["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Rangmanch//EN","BEGIN:VEVENT","UID:"+i.tmdb_id+"@rangmanch","DTSTAMP:"+stamp,"DTSTART;VALUE=DATE:"+day,"SUMMARY:"+title,"BEGIN:VALARM","ACTION:DISPLAY","TRIGGER:-P1D","DESCRIPTION:"+title,"END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n"));
+      download.href="data:text/calendar;charset=utf-8,"+encodeURIComponent(["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Rangmanch//EN","BEGIN:VEVENT","UID:"+i.uid+"@rangmanch","DTSTAMP:"+stamp,"DTSTART;VALUE=DATE:"+day,"SUMMARY:"+title,"BEGIN:VALARM","ACTION:DISPLAY","TRIGGER:-P1D","DESCRIPTION:"+title,"END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n"));
       download.download="release-"+day+".ics";
-      box.append(action(i.release_date+" · "+i.title,()=>choose("cinema",i.title)),download);
+      row.append(action(i.label,()=>choose(kind==="movies"?"cinema":"series",i.title)),download);box.append(row);
     }
   })();
 }
@@ -191,7 +213,9 @@ function chat(){
   const log=node("div","","stack"),form=node("form","","stack"),q=node("input",""),ai=node("input","");
   const turns=[];let context={},last=[];
   ai.type="checkbox";
-  if(features.ai&&profile&&!vault)field(form,"Use AI · send chat and shortlisted film details to OpenAI",ai);
+  if(features.ai&&profile&&!vault)field(form,"Use generative AI · Share chat and film shortlist with OpenAI, potentially via Vercel AI Gateway",ai);
+  else if(features.ai)form.append(action("Sign in for generative AI",()=>{studio.close();el("login").click()}));
+  else form.append(node("small","Archive mode · Generative AI unavailable"));
   q.maxLength=280;q.required=true;q.placeholder="Films like Interstellar";
   const send=node("button","Send","gold");
   form.append(q,send);panel.append(node("p","Try a film or mood, then refine with “under 90 minutes”, “in Hindi” or “more”. Use “reset” to start over."),log,form);
@@ -217,8 +241,9 @@ function chat(){
       const msg=node("p",picks.length?"Try "+picks[0].title+" · "+picks[0].why:"No matches. Try resetting your filters.");
       log.append(msg,strip(picks));
       if(ai.checked&&picks.length){
-        try{msg.textContent=(await api("assistant",{turns:turns.slice(-6),ids:picks.map(i=>+i.id)})).answer}
-        catch{msg.append(" · AI unavailable. Showing archive matches.")}
+        const original=msg.textContent;msg.textContent="Writing your recommendation…";
+        try{msg.textContent="AI · "+(await api("assistant",{turns:turns.slice(-6),ids:picks.map(i=>+i.id)})).answer}
+        catch(err){msg.textContent=original+(err.status===429?" · AI limit reached. Try again in a minute.":" · AI unavailable. Showing archive matches.")}
       }
     }finally{send.disabled=false;q.focus();form.scrollIntoView({block:"nearest"})}
   });q.focus();

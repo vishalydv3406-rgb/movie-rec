@@ -201,6 +201,7 @@ function coverImage(item,lazy=false){
   const imdb=/^tt\d+$/.test(item.id)?item.id:src.match(/\/(tt\d+)\/img/)?.[1];
   if(imdb)urls.push("https://images.metahub.space/poster/small/"+imdb+"/img","https://images.metahub.space/poster/medium/"+imdb+"/img");
   if(item.kind==="anime")urls.push(src.replace("/medium.","/small."));
+  if(imdb && ["series","cinema"].includes(item.kind))urls.push("https://images.metahub.space/background/small/"+imdb+"/img");
   if(item.kind==="novels")urls.push(src.replace("-M.jpg","-S.jpg"));
   const choices=[...new Set(urls.filter(url=>url?.startsWith("https://")))];
   const img=new Image();
@@ -539,7 +540,11 @@ for(const link of document.querySelectorAll("#grid .film")){
     subtitle:Number(link.dataset.year)?link.dataset.year:"",poster:link.querySelector("img")?.src||"",backup:link.querySelector("img")?.dataset.backup||"",rating:Number(link.dataset.rating)};
   items.push(item);
   link.media=item;
-  link.firstElementChild.className="art";
+  const art=link.firstElementChild;
+  art.className="art";
+  const original=art.querySelector("img");
+  if(!original)art.append(coverImage(item,true));
+  else original.onerror=()=>original.replaceWith(coverImage(item,true));
   link.querySelector("small").textContent=[item.subtitle,"★ "+item.rating+"/10"].filter(Boolean).join(" · ");
   link.append(node("span","","tag"));
   link.onclick=event=>{event.preventDefault();openItem(item)};

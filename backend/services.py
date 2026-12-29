@@ -6,7 +6,9 @@ import logging
 import os
 import re
 import secrets
+import time
 from functools import lru_cache
+from threading import Lock
 from urllib.parse import urlencode
 
 import httpx
@@ -27,6 +29,29 @@ callback = "/api/v1/google/callback"
 
 def configured(*names):
     return all(os.getenv(n) for n in names)
+
+
+def ai_config():
+    if configured("OPENAI_API_KEY", "OPENAI_MODEL"):
+        return "https://api.openai.com/v1", os.environ["OPENAI_API_KEY"], os.environ["OPENAI_MODEL"]
+    token = os.getenv("AI_GATEWAY_API_KEY") or os.getenv("VERCEL_OIDC_TOKEN")
+    if token:
+        return "https://ai-gateway.vercel.sh/v1", token, "openai/gpt-4.1-nano"
+    return None
+
+
+# Short per-account and aggregate windows per warm worker, in addition to IP limits.
+_ai_lock = Lock()
+_ai_calls = []
+
+
+def limit_ai(uid):
+    now = time.monotonic()
+    with _ai_lock:
+        _ai_calls[:] = [(t, u) for t, u in _ai_calls if t > now - 60]
+        if len(_ai_calls) >= 30 or sum(u == uid for _, u in _ai_calls) >= 5:
+            raise HTTPException(429, "Wait a minute before asking again")
+        _ai_calls.append((now, uid))
 
 
 def origin():
@@ -68,8 +93,8 @@ def features(request: Request):
         database=ready,
         google=cloud and google_ready(),
         origin=origin(),
-        ai=cloud and configured("OPENAI_API_KEY", "OPENAI_MODEL"),
-        calendar=configured("TMDB_API_KEY"),
+        ai=cloud and bool(ai_config()),
+        calendar=True,
     )
 
 
@@ -166,24 +191,25 @@ class Chat(auth.Payload):
 
 @router.post("/assistant")
 def assistant(body: Chat, user: Owner):
-    if not configured("OPENAI_API_KEY", "OPENAI_MODEL"):
+    config = ai_config()
+    if not config:
         raise HTTPException(503, "AI unavailable")
     if any(len(t) > 600 for t in body.turns):
         raise HTTPException(422, "Shorten conversation")
     shortlist = [
         {k: f[k] for k in ("title", "subtitle", "genres", "minutes", "language")} for f in cards(body.ids)
     ]
+    base, token, model = config
+    limit_ai(user.id)
     prompt = "You are Rangmanch. Use only the supplied shortlist for recommendations. Avoid spoilers and unsupported facts. Answer the latest request in under 100 words, using the user's language. Explain tradeoffs or ask one clarifying question if there is no match."
     messages = [dict(role="system", content=prompt + " Shortlist " + str(shortlist))] + [
         dict(role="user", content=t) for t in body.turns
     ]
     try:
         response = httpx.post(
-            "https://api.openai.com/v1/chat/completions",
-            headers={"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]},
-            json=dict(
-                model=os.environ["OPENAI_MODEL"], messages=messages, max_completion_tokens=450, store=False
-            ),
+            base + "/chat/completions",
+            headers={"Authorization": "Bearer " + token},
+            json=dict(model=model, messages=messages, max_completion_tokens=320, store=False),
             timeout=18,
         )
         response.raise_for_status()

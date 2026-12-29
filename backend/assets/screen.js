@@ -284,15 +284,25 @@ function feature(index) {
       });
     };
     img.onerror = () => {
-      if (seq === backdropVersion && img.src !== i.poster) {
+      if (seq === backdropVersion) {
         img.removeAttribute("crossorigin");
-        img.src = i.poster;
+        if(img.src===i.poster){img.onerror=null;img.src=titleArt(i)}
+        else img.src=i.poster;
       }
     };
     img.src = backdrop(i);
   } else {
     ambient(old);
     old.onload = () => ambient(old);
+    const sources = [backdrop(i), i.poster, titleArt(i)];
+    function recover(){
+      if(seq!==backdropVersion || !sources.length)return;
+      old.removeAttribute("srcset");
+      old.removeAttribute("crossorigin");
+      old.src=sources.shift();
+    }
+    old.onerror=recover;
+    if(old.complete&&!old.naturalWidth)recover();
   }
   el("feature").textContent = i.title;
   el("feature").classList.toggle("long", i.title.length > 17);
@@ -483,6 +493,7 @@ shelves.append(
     tool("shuffle", "Roulette", () => games(false), true),
     tool("eye-off", "Mystery screening", () => games(true), true),
     tool("users", "Group picks", () => ask(true), true),
+    tool("calendar-days", "Release calendar", () => calendar(), true),
     tool("calendar-days", "Plan a night", () => planner(), true),
   ]),
   catalogRows,
@@ -910,6 +921,7 @@ function games(mystery) {
     .then(() => showGame(mystery))
     .catch(() => {});
 }
+el("releases").onclick = () => calendar();
 el("plan").onclick = () => planner();
 el("surprise").onclick = () => games(false);
 el("moods").replaceChildren(

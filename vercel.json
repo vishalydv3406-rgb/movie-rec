@@ -1,4 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "fastapi"
+  "framework": "fastapi",
+  "images": {
+    "sizes": [1280],
+    "qualities": [75],
+    "formats": ["image/webp"],
+    "minimumCacheTTL": 86400,
+    "remotePatterns": [
+      {"protocol":"https","hostname":"images.metahub.space","pathname":"/background/medium/tt0816692/img"}
+    ]
+  }
 }

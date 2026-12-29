@@ -1,0 +1,44 @@
+from datetime import date
+from unittest.mock import patch
+
+import httpx
+
+from backend import services
+from backend.releases import FilmDates, listing
+
+from .conftest import headers, signup
+
+
+def test_movie_schedule():
+    parser = FilmDates("Hindi", 2027, date(2027, 1, 8))
+    parser.feed("""<table><tr><th>Opening</th><th>Title</th></tr>
+    <tr><td>JAN</td><td>1</td><td>Old</td></tr>
+    <tr><td rowspan="2">8</td><td><i>A &amp; B</i></td></tr>
+    <tr><td>Second</td></tr></table>""")
+    assert [r["title"] for r in parser.rows] == ["A & B", "Second"]
+    assert all(r["release_date"] == "2027-01-08" for r in parser.rows)
+    assert not list(listing("Cinemeta", {"metas": [{"released": "invalid", "name": "Title"}]}, date.today()))
+
+
+def test_gateway(client, monkeypatch):
+    for key in ("OPENAI_API_KEY", "OPENAI_MODEL", "AI_GATEWAY_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("VERCEL_OIDC_TOKEN", "example-secret")
+    monkeypatch.setattr(services, "_ai_calls", [])
+    path = "/api/v1/assistant"
+    data = dict(turns=["What should I watch?"], ids=[157336])
+    assert client.post(path, json=data).status_code == 401
+    h = headers(signup(client))
+    assert client.get("/api/v1/features").json()["calendar"]
+    with patch.object(services.httpx, "post") as post:
+        post.return_value = httpx.Response(
+            200,
+            request=httpx.Request("POST", "https://example.org"),
+            json={"choices": [{"message": {"content": "Try Interstellar."}}]},
+        )
+        for _ in range(5):
+            assert client.post(path, json=data, headers=h).json() == {"answer": "Try Interstellar."}
+        assert client.post(path, json=data, headers=h).status_code == 429
+        assert "Interstellar" in post.call_args.kwargs["json"]["messages"][0]["content"]
+        assert post.call_args.kwargs["headers"]["Authorization"] == "Bearer example-secret"
+        assert post.call_args.args[0] == "https://ai-gateway.vercel.sh/v1/chat/completions"

@@ -29,6 +29,7 @@ from . import (
     monitor,
     planning,
     recommend,
+    releases,
     services,
 )
 from .db import Movie, database_url, make_engine
@@ -162,6 +163,7 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
     app.include_router(discovery.router)
     app.include_router(community.router)
     app.include_router(services.router)
+    app.include_router(releases.router)
 
     @app.get("/sw.js", include_in_schema=False)
     def worker():
