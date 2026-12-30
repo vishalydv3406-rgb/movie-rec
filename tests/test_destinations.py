@@ -98,3 +98,36 @@ def test_direct_track(client):
         assert data[-1]["url"] == "https://music.apple.com/in/song/123"
         assert data[1]["url"].startswith("https://music.youtube.com/search?")
         assert client.get(url.replace("123", "bogus")).status_code == 422
+
+
+def test_sample_requires_permission_and_matching_work(client):
+    def get(url, **kwargs):
+        request = httpx.Request("GET", url)
+        if "openlibrary.org" in url:
+            return httpx.Response(
+                200,
+                request=request,
+                json={"docs": [{"key": "/works/OL123W", "id_google": ["abcdefgh", "ijklmnop"]}]},
+            )
+        data = {
+            "abcdefgh": {
+                "preview": "partial",
+                "embeddable": False,
+                "preview_url": "https://books.google.com/books?id=abcdefgh",
+            },
+            "ijklmnop": {
+                "preview": "partial",
+                "embeddable": True,
+                "preview_url": "https://books.google.com/books?id=ijklmnop&source=test",
+            },
+        }
+        return httpx.Response(200, request=request, text="preview(" + json.dumps(data) + ");")
+
+    with (
+        patch.object(links.cache, "read", return_value=None),
+        patch.object(links.cache, "write"),
+        patch.object(links.httpx.AsyncClient, "get", side_effect=get),
+    ):
+        assert client.get("/api/v1/sample/OL123W").json() == {"volume": "ijklmnop"}
+        assert client.get("/api/v1/sample/OL124W").json() == {"volume": None}
+        assert client.get("/api/v1/sample/bad").status_code == 422

@@ -189,7 +189,10 @@ function poster(item){
   const img=coverImage(item);if(img)box.append(img);
   if(item.genres?.length||item.minutes)el("meta").textContent=[item.subtitle,item.rating?"★ "+item.rating+"/10":"",item.genres?.join(" · "),item.language?.toUpperCase(),item.minutes?item.minutes+" min"+(["anime","series"].includes(item.kind)?" / episode":""):""].filter(Boolean).join(" · ");
 }
+let releaseSample=()=>{};
+detail.addEventListener("close",()=>{if(!detail.open)releaseSample()});
 function enhanceDetail(item){
+  releaseSample();
   el("watchJump")?.remove();
   for(const id of ["video","credits","universe","extras"])el(id).replaceChildren();
   const box=el("extras"),id=key(item),record=journal.get(id)||{};
@@ -458,6 +461,7 @@ function listenOrRead(item){
   });
   jump.id="watchJump";el("save").after(jump);
   box.tabIndex=-1;
+  box.append(music?localPlayer(item):sampleReader(item));
   box.append(node("h3",music?"Listen on":"Read on"),status,links);
   const params=new URLSearchParams({title:item.title,creator:item.subtitle||""});
   if(music&&item.minutes)params.set("seconds",Math.round(item.minutes*60));
@@ -482,5 +486,83 @@ function listenOrRead(item){
     }
   }
   load();
+  return box;
+}
+
+function localPlayer(item){
+  const box=node("div","","sampleBox"),input=node("input",""),player=node("audio","");
+  const note=node("small","Choose an audio file from your library. It stays on this device.");
+  note.role="status";
+  const choose=action("Choose audio file",()=>input.click());
+  input.type="file";input.accept="audio/*";input.hidden=true;
+  player.controls=true;player.hidden=true;
+  player.setAttribute("aria-label","Preview "+item.title);
+  let url;
+  const clear=()=>{
+    player.pause();
+    if(url){URL.revokeObjectURL(url);url=null}
+    player.removeAttribute("src");player.load();player.hidden=true;
+  };
+  releaseSample=()=>{clear();input.value="";releaseSample=()=>{}};
+  input.onchange=()=>{
+    const file=input.files[0];
+    if(!file)return;
+    clear();
+    input.value="";
+    if(!file.type.startsWith("audio/")){note.textContent="Select an audio file.";return}
+    url=URL.createObjectURL(file);
+    note.textContent=file.name+" · First 30 seconds";
+    choose.textContent="Change file";
+    player.hidden=false;
+    player.src=url+"#t=0,30";
+    player.play().catch(()=>{if(url&&player.error)note.textContent="Unsupported audio. Try an MP3 or WAV file."});
+  };
+  player.ontimeupdate=()=>{if(player.currentTime>=30){player.pause();player.currentTime=0}};
+  player.onerror=()=>{if(url){clear();note.textContent="Unable to play this file. Try MP3 or WAV."}};
+  box.append(node("h3","Local music preview"),note,input,player,choose);
+  return box;
+}
+
+function sampleReader(item){
+  const box=node("div","","sampleBox"),body=node("div","","sampleBody");
+  const note=node("small","Samples depend on the edition and your region.");
+  note.role="status";
+  const toggle=action("Read sample",async()=>{
+    if(body.childElementCount){
+      body.replaceChildren();toggle.textContent="Read sample";note.textContent="";
+      toggle.setAttribute("aria-expanded","false");return;
+    }
+    toggle.disabled=true;note.textContent="Looking for a readable edition…";
+    try{
+      const title=item.title.trim().toLowerCase();
+      const samples=await fetch("/assets/samples-v1.json").then(r=>r.json()).catch(()=>({}));
+      const sample=samples[title];
+      if(!box.isConnected)return;
+      if(sample?.author&&item.subtitle?.toLowerCase().includes(sample.author.toLowerCase())){
+        const page=node("article",sample.text);
+        page.tabIndex=0;page.setAttribute("aria-label",item.title+" opening pages");
+        const link=node("a","Full text at Project Gutenberg ↗");
+        link.href="https://www.gutenberg.org/ebooks/"+sample.id;
+        link.target="_blank";link.rel="noopener noreferrer";
+        body.append(page,link);
+        note.textContent="Opening pages · Public-domain edition";
+      }else{
+        const {volume}=await api("sample/"+encodeURIComponent(item.id));
+        if(!box.isConnected)return;
+        if(!volume){note.textContent="No embeddable sample found. Check the editions below.";return}
+        const frame=node("iframe","");
+        frame.title=item.title+" · Google Books preview";
+        frame.src="https://books.google.com/books?id="+encodeURIComponent(volume)+"&printsec=frontcover&output=embed";
+        body.append(frame);
+        note.textContent="Google Books preview · If pages are restricted, try the links below.";
+      }
+      toggle.textContent="Close sample";toggle.setAttribute("aria-expanded","true");
+      toggle.scrollIntoView({block:"start"});
+    }catch{note.textContent="Couldn’t check samples. Try again."}
+    finally{toggle.disabled=false}
+  });
+  toggle.setAttribute("aria-expanded","false");
+  box.append(toggle,note,body);
+  releaseSample=()=>{body.replaceChildren();releaseSample=()=>{}};
   return box;
 }

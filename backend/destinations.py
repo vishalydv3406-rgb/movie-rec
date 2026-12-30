@@ -246,3 +246,49 @@ async def destinations(
     }
     await run_in_threadpool(cache.write, key, result, 86400 if len(direct) == len(searches) else 300)
     return result
+
+
+async def book_volume(client, work):
+    r = await client.get(
+        "https://openlibrary.org/search.json",
+        params={
+            "q": f"key:/works/{work} AND language:eng",
+            "fields": "key,isbn,id_google",
+            "limit": 1,
+        },
+    )
+    r.raise_for_status()
+    doc = r.json()["docs"][0]
+    if doc["key"] != f"/works/{work}":
+        return {}
+    keys = [g for g in doc.get("id_google", []) if re.fullmatch(r"[\w-]{8,20}", g, re.ASCII)][:18]
+    keys.extend("ISBN:" + i for i in doc.get("isbn", []) if re.fullmatch(r"978[01]\d{9}", i))
+    if not keys:
+        return {}
+    r = await client.get(
+        "https://books.google.com/books",
+        params={"jscmd": "viewapi", "bibkeys": ",".join(keys[:45]), "callback": "preview"},
+    )
+    r.raise_for_status()
+    records = json.loads(r.text.strip().removeprefix("preview(").removesuffix(";").removesuffix(")"))
+    for key in keys[:45]:
+        record = records.get(key, {})
+        if record.get("embeddable") is True and record.get("preview") in ("partial", "full"):
+            match = re.search(r"[?&]id=([A-Za-z0-9_-]{8,20})(?:&|$)", record.get("preview_url", ""))
+            if match:
+                return {"volume": match[1]}
+    return {}
+
+
+@router.get("/sample/{work}")
+async def sample(work: str):
+    if not re.fullmatch(r"OL[0-9]{1,15}W", work):
+        raise HTTPException(422, "Invalid work")
+    key = cache.key("sample", "v1", work)
+    hit = await run_in_threadpool(cache.read, key)
+    if hit:
+        return hit
+    async with httpx.AsyncClient(timeout=5, follow_redirects=True) as client:
+        data = await optional(book_volume(client, work)) or {"volume": None}
+    await run_in_threadpool(cache.write, key, data, 3600 if data["volume"] else 300)
+    return data

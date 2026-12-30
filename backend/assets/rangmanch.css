@@ -905,3 +905,12 @@ iframe {
 .platforms small{color:var(--gold)}
 .indiaOffers>a{justify-self:start;color:var(--muted);font-size:13px;text-decoration:underline}
 @media(max-width:520px){.platforms{grid-template-columns:repeat(2,minmax(0,1fr))}.platforms a{padding:10px;font-size:14px}}
+
+.sampleBox{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:16px;background:rgba(150,145,130,.1);border:1px solid var(--line);border-radius:16px;min-width:0}
+.sampleBox button{justify-self:start;scroll-margin-top:18px;color:var(--gold);border:1px solid var(--line);border-radius:24px;padding:10px 18px}
+.sampleBox small{overflow-wrap:anywhere}
+.sampleBox [hidden],.sampleBody:empty{display:none}
+.sampleBox audio,.sampleBody iframe{width:100%;border:0}
+.sampleBody iframe,.sampleBody article{height:min(57vh,560px);background:#faf5e9;color:#221f19;border-radius:10px}
+.sampleBody article{white-space:pre-line;overflow:auto;overscroll-behavior:contain;font:18px/1.7 Georgia,serif;padding:clamp(16px,4vw,36px);box-sizing:border-box}
+.sampleBody a{display:inline-block;margin-top:12px;text-decoration:underline;font-size:13px}
