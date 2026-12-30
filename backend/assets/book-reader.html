@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book preview</title>
+<style>html,body,#reader{margin:0;height:100%}body{font:17px/1.6 system-ui;background:#faf5e9;color:#221f19}#message{padding:24px;margin:0}</style>
+<p id="message" role="status">Checking page availability in your region…</p>
+<div id="reader" hidden></div>
+<script>
+const message=document.getElementById("message"),reader=document.getElementById("reader");
+const volume=location.hash.slice(1);
+function unavailable(){
+  reader.hidden=true;
+  message.hidden=false;
+  message.textContent="Sample pages are unavailable here. Try the book links below.";
+}
+const timer=setTimeout(unavailable,12000);
+function init(){
+  if(!/^[A-Za-z0-9_-]{8,20}$/.test(volume))return unavailable();
+  google.books.load();
+  google.books.setOnLoadCallback(()=>{
+    reader.hidden=false;
+    const viewer=new google.books.DefaultViewer(reader);
+    viewer.load(volume,unavailable,()=>{
+      clearTimeout(timer);
+      message.hidden=true;
+      reader.hidden=false;
+    });
+  });
+}
+</script>
+<script src="https://www.google.com/books/jsapi.js" onload="init()" onerror="unavailable()"></script>
+</html>

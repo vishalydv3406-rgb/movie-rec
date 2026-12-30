@@ -552,7 +552,8 @@ function sampleReader(item){
         if(!volume){note.textContent="No embeddable sample found. Check the editions below.";return}
         const frame=node("iframe","");
         frame.title=item.title+" · Google Books preview";
-        frame.src="https://books.google.com/books?id="+encodeURIComponent(volume)+"&printsec=frontcover&output=embed";
+        frame.setAttribute("sandbox","allow-scripts allow-popups allow-popups-to-escape-sandbox");
+        frame.src="/assets/book-reader.html#"+encodeURIComponent(volume);
         body.append(frame);
         note.textContent="Google Books preview · If pages are restricted, try the links below.";
       }
