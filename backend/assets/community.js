@@ -208,8 +208,12 @@ function calendar(kind="movies"){
     }
   })();
 }
-function chat(){
-  modal("Discovery chat");
+async function chat(){
+  modal("Ask Rangmanch");
+  const waiting=node("p","Opening chat…");panel.append(waiting);
+  await restored;
+  if(!waiting.isConnected||!studio.open)return;
+  waiting.remove();
   const log=node("div","","stack"),form=node("form","","stack"),q=node("input","");
   const turns=[];let context={},last=[];
   let worker,cancel;
@@ -217,16 +221,27 @@ function chat(){
     worker?.terminate();worker=null;cancel?.();cancel=null;
   }
   studio.addEventListener("close",dispose,{once:true});
+  const catalog=options("Catalog",{auto:"Auto-detect",films:"Movies",series:"Series",anime:"Anime",music:"Music",novels:"Novels"},form);
   const choices={archive:"Archive matches",device:"On-device generative AI · 390 MB"};
-  if(features.ai&&profile&&!vault)choices.cloud=features.free_ai?"Free cloud AI":"Cloud AI";
-  const mode=options("Recommendation mode",choices,form);
-  if(features.ai&&!profile)form.append(action("Sign in for cloud AI",()=>{studio.close();el("login").click()}));
+  if(features.free_ai)choices.cloud="Free cloud AI";
+  else if(features.ai&&profile&&!vault)choices.cloud="Cloud AI";
+  const mode=options("Mode",choices,form);
+  if(choices.cloud)mode.value="cloud";
+  const examples={auto:"Try “anime like Naruto”",films:"Hindi comedies under two hours",series:"Mirzapur 2",anime:"Naruto",music:"Arijit Singh",novels:"Harry Potter"};
+  q.ariaLabel="Ask for a recommendation";
+  catalog.onchange=()=>{
+    q.placeholder=examples[catalog.value];
+    last=[];context={};turns.length=0;
+    const external=!["auto","films"].includes(catalog.value);
+    if(external&&choices.cloud)mode.value="cloud";
+    mode.onchange();
+  };
   const hint=node("small","");form.append(hint);
   mode.onchange=()=>{
     dispose();
     turns.length=0;
     hint.textContent=mode.value==="device"?"First send downloads SmolLM2 (~390 MB, cached when possible). Search runs on Rangmanch. Your browser generates an English explanation locally. Best on desktop.":
-      mode.value==="cloud"?"Shares film details and matching filters with "+(features.free_ai?"APIAIFree":"the configured AI service")+". Chat text stays on Rangmanch.":"Instant results from the film archive.";
+      mode.value==="cloud"?"Sends public title details and filters to "+(features.free_ai?"APIAIFree":"the configured AI service")+". Title searches use the selected catalog.":"Instant results from the film archive.";
     send.textContent=mode.value==="device"?"Load model & send":"Send";
   };
   function explain(msg,text,pick){
@@ -244,25 +259,45 @@ function chat(){
   }
   q.maxLength=280;q.required=true;q.placeholder="Films like Interstellar";
   const send=node("button","Send","gold");
-  mode.onchange();form.append(q,send);panel.append(node("p","Try a film or mood, then refine with “under 90 minutes”, “in Hindi” or “more”. Use “reset” to start over."),log,form);
+  catalog.onchange();form.append(q,send);panel.append(action("Advanced movie filters",()=>{dispose();ask()}),log,form);
+  log.setAttribute("aria-live","polite");
   form.onsubmit=run(async e=>{
     e.preventDefault();if(send.disabled)return;
     const text=q.value.trim();if(!text)return;
     q.value="";
     if(text.toLowerCase()==="reset"){turns.length=0;last=[];context={};log.replaceChildren();return}
-    send.disabled=true;mode.disabled=true;
+    send.disabled=true;mode.disabled=true;catalog.disabled=true;
     try{
+      const more=/^(more|another|next)\b/i.test(text);
+      const detected=/\b(anime|movies?|films?|series|tv shows?|shows?(?! me\b)|songs?|music|tracks?|albums?|novels?|books?)\b/i.exec(text)?.[0].toLowerCase();
+      const inferred=!detected?context.kind||"films":detected==="anime"?"anime":/song|music|track|album/.test(detected)?"music":/novel|book/.test(detected)?"novels":/series|show/.test(detected)?"series":"films";
+      const target=catalog.value==="auto"?inferred:catalog.value;
+      if(target!==context.kind){context={};last=[];turns.length=0}
       turns.push(text);log.append(node("strong",text));
-      const more=/^(more|another|next)/i.test(text);
+      if(target!=="films"){
+        if(mode.value!=="cloud"||!features.free_ai){
+          log.append(node("p","Choose Free cloud AI for other catalogs. Archive and device modes cover movies."));return
+        }
+        const prompt=more&&context.query?context.query:text;
+        const msg=node("p","Finding picks in "+labels[target]+"…");log.append(msg);
+        try{
+          const data=await api("assistant/free",{kind:target,query:prompt,skip:more?last.slice(-40).map(i=>i.id):[]});
+          context={kind:target,query:prompt};last=more?[...last,...data.items]:data.items;
+          msg.textContent=data.answer?"Cloud AI · "+data.answer:!data.items.length?"No more matches. Try another title or theme.":data.busy?"AI is busy. Here are catalog matches.":"Cloud AI unavailable. Here are catalog matches.";
+          if(data.items.length)log.append(strip(data.items));
+        }catch(err){msg.textContent=err.status===429?"Please wait a minute before asking again.":"Catalog temporarily unavailable. Try again."}
+        return
+      }
       if(/\b(watched|like|similar to|loved)\b/i.test(text)){context={};last=[]}
       const query=more?context.query||"":text;
       const body={...context,query,exclude:more?last.slice(-500).map(i=>+i.id):[]};
+      delete body.kind;
       if(/\d/.test(text))delete body.minutes;
       if(/\b(in|hindi|english|korean|japanese)\b/i.test(text))delete body.language;
       if(!more&&/[a-z]/i.test(text)&&!/(under|minutes|hours|^in )/i.test(text))delete body.mood;
       const result=await api("explore",body);
       const picks=result.items.slice(0,5);
-      context={query,minutes:result.minutes,language:result.language,mood:result.mood,seeds:result.anchor?[result.anchor]:body.seeds||[]};
+      context={kind:target,query,minutes:result.minutes,language:result.language,mood:result.mood,seeds:result.anchor?[result.anchor]:body.seeds||[]};
       last=more?[...last,...picks]:picks;
       const msg=node("p",picks.length?"Try "+picks[0].title+" · "+picks[0].why:"No matches. Try resetting your filters.");
       log.append(msg,strip(picks));
@@ -278,9 +313,13 @@ function chat(){
         finally{cancel=null;stop.remove()}
       }else if(mode.value==="cloud"&&picks.length){
         const original=msg.textContent;msg.textContent="Writing your recommendation…";
-        try{msg.textContent="Cloud AI · "+(await api("assistant",{turns:turns.slice(-6),ids:picks.map(i=>+i.id)})).answer}
+        try{
+          const ids=picks.map(i=>+i.id);
+          const data=features.free_ai?await api("assistant/free",{kind:target,query,ids}):await api("assistant",{turns:turns.slice(-6),ids});
+          msg.textContent=data.answer?"Cloud AI · "+data.answer:original+" · Cloud AI unavailable."
+        }
         catch(err){msg.textContent=original+(err.status===429?" · AI limit reached. Try again in a minute.":" · Cloud AI unavailable. Try on-device generative AI.")}
       }
-    }finally{send.disabled=false;mode.disabled=false;q.focus();form.scrollIntoView({block:"nearest"})}
+    }finally{send.disabled=false;mode.disabled=false;catalog.disabled=false;if(form.isConnected&&studio.open){q.focus({preventScroll:true});log.querySelector("strong:last-of-type")?.scrollIntoView({block:"start"})}}
   });q.focus();
 }

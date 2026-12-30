@@ -107,7 +107,7 @@ function ask(group=false,refine=false){
     recommend({genre:genre.value,query:group?"":q.value,mood:mood.value,language:lang.value,country:country.value,minutes:+time.value,minimum:+rating.value,model:model.value,family:family.checked,novelty:+range.value,people});
   };
 }
-el("ask").onclick=()=>ask();el("group").onclick=()=>ask(true);
+el("ask").onclick=()=>chat();el("group").onclick=()=>ask(true);
 async function recommend(request){
   window.resultsMode?.(request.query);
   el("connections").replaceChildren();

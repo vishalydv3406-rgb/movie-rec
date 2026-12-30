@@ -1,5 +1,6 @@
 """Optional Google sign-in and grounded chat. Credentials stay server-side."""
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -10,6 +11,7 @@ import secrets
 import time
 from functools import lru_cache
 from threading import Lock
+from typing import Literal
 from urllib.parse import urlencode
 
 import httpx
@@ -17,6 +19,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from pydantic import Field
 from sqlalchemy import inspect, select
+from starlette.concurrency import run_in_threadpool
 
 from . import auth, media
 from .bootstrap import initialize
@@ -212,11 +215,15 @@ def assistant(body: Chat, user: Owner, request: Request):
     shortlist = [
         {k: f[k] for k in ("title", "subtitle", "genres", "minutes", "language")} for f in cards(body.ids)
     ]
-    base, token, model = config
     limit_ai(user.id)
+    return explain(config, body.turns[-1], shortlist, "movie")
+
+
+def explain(config, question, shortlist, category):
+    base, token, model = config
     from .discovery import GENRES, intent
 
-    query = body.turns[-1].casefold().replace("comedies", "comedy").replace("sci-fi", "science fiction")
+    query = question.casefold().replace("comedies", "comedy").replace("sci-fi", "science fiction")
     mood, minutes, language = intent(query)
     genres = [g for g in GENRES if re.search(r"\b" + re.escape(g.casefold()) + r"s?\b", query)]
     # No raw chat, identifiers, credentials or account history in the third-party payload.
@@ -224,7 +231,7 @@ def assistant(body: Chat, user: Owner, request: Request):
     messages = [
         dict(
             role="system",
-            content="Choose ONE movie from the supplied ranked shortlist. Use preferences when available, otherwise favor the first film. Name the exact title and explain why it fits in two short spoiler-free sentences. Only use the supplied details. No links.",
+            content=f"Choose ONE {category} from the supplied ranked shortlist. Use preferences when available, otherwise favor the first film. Copy the selected title exactly, including punctuation, and explain why it fits in two short spoiler-free sentences. Only use the supplied details. No links.",
         ),
         dict(role="user", content=json.dumps(dict(preferences=preferences, shortlist=shortlist))),
     ]
@@ -253,3 +260,146 @@ def assistant(body: Chat, user: Owner, request: Request):
         return {"answer": text[:2400]}
     except (httpx.HTTPError, ValueError, IndexError, KeyError, TypeError):
         raise HTTPException(502, "AI unavailable") from None
+
+
+class FreePick(auth.Payload):
+    kind: Literal["films", "series", "anime", "music", "novels"]
+    query: str = Field(min_length=1, max_length=280, pattern=r"\S")
+    ids: list[int] = Field(default_factory=list, max_length=5)
+    skip: list[str] = Field(default_factory=list, max_length=40)
+
+
+# Related searches use the same themes as the cross-media graph.
+THEMES = {
+    "space": r"space|sci[ -]?fi|science fiction|interstellar|time travel|steins;gate|dark",
+    "crime": r"crime|detective|mirzapur|breaking bad|death note|gangster",
+    "mystery": r"mystery|suspense|thrillers?|mind.bending|twists?|sherlock|psychological",
+    "romance": r"romantic|romance|love|emotional|sad|heartbreak",
+    "action": r"action|survival|naruto|attack on titan|adrenaline",
+    "adventure": r"adventure|magic|fantasy|one piece|harry potter|quests?",
+    "family": r"family|comedy|comedies|funny|relaxing|happy|feel.good|friends",
+    "horror": r"horror|scary|spooky|creepy",
+    "drama": r"drama|dramatic|inspiring|motivational",
+}
+CATEGORY = {"films": "movie", "series": "TV series", "anime": "anime", "music": "song", "novels": "novel"}
+
+
+def catalog_terms(kind, query):
+    from .discovery import TOPICS
+
+    index = ("series", "anime", "novels", "music").index(kind) + 1
+    q = query.strip(" .?!")
+    # Keep title and artist searches separate from free-form recommendation requests.
+    direct = re.sub(
+        r"^(?:please |can you |recommend |suggest |find |show |give |me |some |a |an |best |good |great |top |movies? |songs? |music |series |tv shows? |anime |novels? |books? |by |from |for |called |named )+",
+        "",
+        q,
+        flags=re.I,
+    )
+    direct = re.sub(r"\s+(?:songs?|music|series|anime|novels?|books?)$", "", direct, flags=re.I)
+    theme = next(
+        (key for key, pattern in THEMES.items() if re.search(r"\b(?:" + pattern + r")\b", q, re.I)), None
+    )
+    similar = re.search(r"\b(?:like|similar to|inspired by)\s+(.+)", q, re.I)
+    if (
+        direct
+        and len(direct) <= 100
+        and not re.fullmatch(r"series|anime|music|songs?|novels?|books?|shows?", direct, re.I)
+        and not similar
+        and not re.search(
+            r"[@:/]|\b(?:my|i|want|looking|please|something|watch|read|listen|under|with|recommend|suggest)\b",
+            direct,
+            re.I,
+        )
+    ):
+        if (
+            not theme
+            or (
+                not re.fullmatch(THEMES[theme], direct, re.I)
+                and not re.search(
+                    r"\b(?:romantic|feel.good|thriller|comedy|fantasy|action|mystery|horror|sci.fi)\b",
+                    direct,
+                    re.I,
+                )
+            )
+            or direct.casefold()
+            in (
+                "dark",
+                "friends",
+                "sherlock",
+                "naruto",
+                "death note",
+                "one piece",
+                "mirzapur",
+                "breaking bad",
+                "harry potter",
+                "attack on titan",
+                "steins;gate",
+            )
+        ):
+            return [direct]
+    key = theme or "drama"
+    related = {
+        "space": ("mystery", "adventure"),
+        "romance": ("drama", "family"),
+        "family": ("adventure", "drama"),
+        "crime": ("mystery", "action"),
+        "action": ("adventure", "crime"),
+        "adventure": ("action", "space"),
+        "horror": ("mystery", "crime"),
+        "mystery": ("crime", "space"),
+        "drama": ("romance", "family"),
+    }
+    terms = [TOPICS[t][index] for t in (key, *related[key])]
+    if similar:
+        terms = [t for t in terms if t.casefold() != similar[1].casefold()]
+    return terms
+
+
+async def media_picks(body):
+    terms = catalog_terms(body.kind, body.query)
+
+    async def matches(term):
+        try:
+            return (await media.discover_external(body.kind, term))["items"]
+        except HTTPException:
+            return None
+
+    batches = await asyncio.gather(*(matches(term) for term in terms))
+    if all(b is None for b in batches):
+        raise HTTPException(503, "Catalog temporarily unavailable")
+    seen = set(body.skip)
+    result = []
+    for batch in batches:
+        for item in batch or []:
+            if item["id"] not in seen:
+                seen.add(item["id"])
+                result.append(item)
+                if len(terms) > 1 or len(result) == 5:
+                    break
+    return result
+
+
+@router.post("/assistant/free")
+async def free_pick(body: FreePick, request: Request):
+    # Guest requests can never use an authenticated or billable gateway.
+    if os.getenv("AI_PROVIDER", "free") != "free":
+        raise HTTPException(503, "Free provider disabled")
+    if body.kind == "films" and not body.ids:
+        raise HTTPException(422, "Select films first")
+    limit_ai(("free", request.client.host if request.client else "local"))
+    picks = await run_in_threadpool(cards, body.ids) if body.kind == "films" else await media_picks(body)
+    if not picks:
+        return {"items": [], "answer": ""}
+    shortlist = [{k: f.get(k) for k in ("title", "subtitle", "genres", "minutes", "language")} for f in picks]
+    try:
+        response = await run_in_threadpool(
+            explain,
+            ("https://api.apiaifree.com/v1", "", "free-ai"),
+            body.query,
+            shortlist,
+            CATEGORY[body.kind],
+        )
+    except HTTPException as exc:
+        return {"items": picks, "answer": "", "busy": exc.status_code == 429}
+    return dict(items=picks, **response)

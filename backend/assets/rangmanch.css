@@ -873,3 +873,10 @@ iframe {
 .release {display:grid;gap:8px;border-top:1px solid var(--line);padding:16px 0}
 .release button{justify-content:start;text-align:left;width:100%;height:auto}
 .release a{font-size:14px;color:var(--ink);text-decoration:underline}
+#studio[data-view="Ask Rangmanch"] form label {
+  display:grid;
+  grid-template-columns: 70px minmax(0,1fr);
+}
+#studio[data-view="Ask Rangmanch"] .stack strong {scroll-margin-top:54px}
+#studio[data-view="Ask Rangmanch"] .stack p {padding-right:44px}
+#studio[data-view="Ask Rangmanch"] .stack {grid-template-columns:minmax(0,1fr)}

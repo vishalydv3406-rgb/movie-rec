@@ -74,6 +74,7 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
             "/api/v1/auth/login",
             "/api/v1/browser/login",
             "/api/v1/assistant",
+            "/api/v1/assistant/free",
             "/api/v1/google/callback",
         }
         key = (request.client.host if request.client else "local", restricted)

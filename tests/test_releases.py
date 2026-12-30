@@ -86,3 +86,47 @@ def test_free_ai(client, monkeypatch):
         assert "Private name" not in msg and "Animation" in msg and "119" in msg
         post.return_value = httpx.Response(429)
         assert client.post("/api/v1/assistant", json=data, headers=h).status_code == 429
+
+
+def test_guest_catalog_picks(client, monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "free")
+    monkeypatch.setattr(services, "_ai_calls", [])
+    endpoint = "/api/v1/assistant/free"
+
+    async def lookup(kind, term):
+        return {"items": [dict(kind=kind, id="abc", title="Public Title", subtitle="2025")]}
+
+    with (
+        patch.object(services.media, "discover_external", lookup),
+        patch.object(services.httpx, "post") as post,
+    ):
+        for kind in ("series", "anime", "music", "novels", "films"):
+            title = "Toy Story" if kind == "films" else "Public Title"
+            post.return_value = httpx.Response(
+                200,
+                request=httpx.Request("POST", "https://example.org"),
+                json={"choices": [{"message": {"content": "Try " + title}}]},
+            )
+            body = dict(
+                query="suggest something for my private night",
+                kind=kind,
+                ids=[862] if kind == "films" else [],
+            )
+            response = client.post(endpoint, json=body)
+            assert response.status_code == 200
+            assert response.json()["items"][0]["kind"] == kind
+            assert response.json()["answer"] == "Try " + title
+            kwargs = post.call_args.kwargs
+            assert kwargs["headers"] == {} and "private night" not in str(kwargs["json"])
+            assert services.CATEGORY[kind] in kwargs["json"]["messages"][0]["content"]
+        assert client.post(endpoint, json=body).status_code == 429
+        monkeypatch.setenv("AI_PROVIDER", "neon")
+        assert client.post(endpoint, json=body).status_code == 503
+
+
+def test_catalog_prompt():
+    assert services.catalog_terms("music", "songs by Arijit Singh") == ["Arijit Singh"]
+    assert services.catalog_terms("series", "series Mirzapur 2") == ["Mirzapur 2"]
+    assert services.catalog_terms("novels", "novels Harry Potter") == ["Harry Potter"]
+    assert services.catalog_terms("anime", "Naruto") == ["Naruto"]
+    assert "Naruto" not in services.catalog_terms("anime", "anime like Naruto")
