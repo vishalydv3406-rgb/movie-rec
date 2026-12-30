@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import json
 import logging
 import os
 import re
@@ -32,6 +33,9 @@ def configured(*names):
 
 
 def ai_config(request: Request):
+    # Do not automatically consume a paid gateway just because Vercel provides credentials.
+    if os.getenv("AI_PROVIDER", "free") == "free":
+        return "https://api.apiaifree.com/v1", "", "free-ai"
     if configured("OPENAI_API_KEY", "OPENAI_MODEL"):
         return "https://api.openai.com/v1", os.environ["OPENAI_API_KEY"], os.environ["OPENAI_MODEL"]
     if os.getenv("AI_PROVIDER") == "neon" and configured("NEON_AI_GATEWAY_TOKEN", "NEON_AI_GATEWAY_BASE_URL"):
@@ -102,6 +106,7 @@ def features(request: Request):
         google=cloud and google_ready(),
         origin=origin(),
         ai=cloud and bool(ai_config(request)),
+        free_ai=os.getenv("AI_PROVIDER", "free") == "free",
         calendar=True,
     )
 
@@ -209,27 +214,41 @@ def assistant(body: Chat, user: Owner, request: Request):
     ]
     base, token, model = config
     limit_ai(user.id)
-    prompt = "You are Rangmanch. Use only the supplied shortlist for recommendations. Avoid spoilers and unsupported facts. Answer the latest request in under 100 words, using the user's language. Explain tradeoffs or ask one clarifying question if there is no match."
-    messages = [dict(role="system", content=prompt + " Shortlist " + str(shortlist))] + [
-        dict(role="user", content=t) for t in body.turns
+    from .discovery import GENRES, intent
+
+    query = body.turns[-1].casefold().replace("comedies", "comedy").replace("sci-fi", "science fiction")
+    mood, minutes, language = intent(query)
+    genres = [g for g in GENRES if re.search(r"\b" + re.escape(g.casefold()) + r"s?\b", query)]
+    # No raw chat, identifiers, credentials or account history in the third-party payload.
+    preferences = dict(mood=mood, genres=genres, max_minutes=minutes or None, language=language)
+    messages = [
+        dict(
+            role="system",
+            content="Choose ONE movie from the supplied ranked shortlist. Use preferences when available, otherwise favor the first film. Name the exact title and explain why it fits in two short spoiler-free sentences. Only use the supplied details. No links.",
+        ),
+        dict(role="user", content=json.dumps(dict(preferences=preferences, shortlist=shortlist))),
     ]
     params = dict(model=model, messages=messages, max_completion_tokens=320, store=False)
+    if not token:
+        params = dict(model=model, messages=messages, max_tokens=250)
     if model == "gpt-5-4-nano":
         params = dict(model=model, messages=messages, max_completion_tokens=600, reasoning_effort="none")
     try:
         response = httpx.post(
             base + "/chat/completions",
-            headers={"Authorization": "Bearer " + token},
+            headers={"Authorization": "Bearer " + token} if token else {},
             json=params,
             timeout=18,
         )
+        if response.status_code == 429:
+            raise HTTPException(429, "Cloud AI busy. Try again shortly.")
         if not response.is_success:
             logging.getLogger("matinee").warning(
                 "Assistant provider %s returned HTTP %s", model, response.status_code
             )
         response.raise_for_status()
         text = response.json()["choices"][0]["message"]["content"]
-        if not isinstance(text, str) or not text.strip():
+        if not isinstance(text, str) or not any(f["title"].casefold() in text.casefold() for f in shortlist):
             raise ValueError()
         return {"answer": text[:2400]}
     except (httpx.HTTPError, ValueError, IndexError, KeyError, TypeError):

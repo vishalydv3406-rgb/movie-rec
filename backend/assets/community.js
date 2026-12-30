@@ -218,14 +218,15 @@ function chat(){
   }
   studio.addEventListener("close",dispose,{once:true});
   const choices={archive:"Archive matches",device:"On-device generative AI · 390 MB"};
-  if(features.ai&&profile&&!vault)choices.cloud="Cloud AI · Requires provider access";
+  if(features.ai&&profile&&!vault)choices.cloud=features.free_ai?"Free cloud AI":"Cloud AI";
   const mode=options("Recommendation mode",choices,form);
+  if(features.ai&&!profile)form.append(action("Sign in for cloud AI",()=>{studio.close();el("login").click()}));
   const hint=node("small","");form.append(hint);
   mode.onchange=()=>{
     dispose();
     turns.length=0;
     hint.textContent=mode.value==="device"?"First send downloads SmolLM2 (~390 MB, cached when possible). Search runs on Rangmanch. Your browser generates an English explanation locally. Best on desktop.":
-      mode.value==="cloud"?"Shares new messages and shortlisted titles with OpenAI via the configured gateway. Requires an active cloud plan.":"Instant results from the film archive.";
+      mode.value==="cloud"?"Shares film details and matching filters with "+(features.free_ai?"APIAIFree":"the configured AI service")+". Chat text stays on Rangmanch.":"Instant results from the film archive.";
     send.textContent=mode.value==="device"?"Load model & send":"Send";
   };
   function explain(msg,text,pick){
@@ -277,7 +278,7 @@ function chat(){
         finally{cancel=null;stop.remove()}
       }else if(mode.value==="cloud"&&picks.length){
         const original=msg.textContent;msg.textContent="Writing your recommendation…";
-        try{msg.textContent="AI · "+(await api("assistant",{turns:turns.slice(-6),ids:picks.map(i=>+i.id)})).answer}
+        try{msg.textContent="Cloud AI · "+(await api("assistant",{turns:turns.slice(-6),ids:picks.map(i=>+i.id)})).answer}
         catch(err){msg.textContent=original+(err.status===429?" · AI limit reached. Try again in a minute.":" · Cloud AI unavailable. Try on-device generative AI.")}
       }
     }finally{send.disabled=false;mode.disabled=false;q.focus();form.scrollIntoView({block:"nearest"})}

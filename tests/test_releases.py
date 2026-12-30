@@ -31,6 +31,7 @@ def test_runtime_gateway(monkeypatch):
         "NEON_AI_GATEWAY_TOKEN",
     ):
         monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("AI_PROVIDER", "vercel")
     req = Request({"type": "http", "headers": [(b"x-vercel-oidc-token", b"invocation")]})
     assert services.ai_config(req) is None
     monkeypatch.setenv("VERCEL", "1")
@@ -44,6 +45,7 @@ def test_runtime_gateway(monkeypatch):
 def test_gateway(client, monkeypatch):
     for key in ("OPENAI_API_KEY", "OPENAI_MODEL", "AI_GATEWAY_API_KEY", "NEON_AI_GATEWAY_TOKEN"):
         monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("AI_PROVIDER", "vercel")
     monkeypatch.setenv("VERCEL_OIDC_TOKEN", "example-secret")
     monkeypatch.setattr(services, "_ai_calls", [])
     path = "/api/v1/assistant"
@@ -60,6 +62,27 @@ def test_gateway(client, monkeypatch):
         for _ in range(5):
             assert client.post(path, json=data, headers=h).json() == {"answer": "Try Interstellar."}
         assert client.post(path, json=data, headers=h).status_code == 429
-        assert "Interstellar" in post.call_args.kwargs["json"]["messages"][0]["content"]
+        assert "Interstellar" in post.call_args.kwargs["json"]["messages"][-1]["content"]
         assert post.call_args.kwargs["headers"]["Authorization"] == "Bearer example-secret"
         assert post.call_args.args[0] == "https://ai-gateway.vercel.sh/v1/chat/completions"
+
+
+def test_free_ai(client, monkeypatch):
+    monkeypatch.delenv("AI_PROVIDER", raising=False)
+    monkeypatch.setenv("VERCEL_OIDC_TOKEN", "never-send-this")
+    monkeypatch.setattr(services, "_ai_calls", [])
+    h = headers(signup(client))
+    data = dict(turns=["Private name, family animation under two hours"], ids=[862, 157336])
+    with patch.object(services.httpx, "post") as post:
+        post.return_value = httpx.Response(
+            200,
+            request=httpx.Request("POST", "https://example.org"),
+            json={"choices": [{"message": {"content": "Try Toy Story."}}]},
+        )
+        assert client.post("/api/v1/assistant", json=data, headers=h).json() == {"answer": "Try Toy Story."}
+        assert post.call_args.args[0] == "https://api.apiaifree.com/v1/chat/completions"
+        assert post.call_args.kwargs["headers"] == {}
+        msg = post.call_args.kwargs["json"]["messages"][-1]["content"]
+        assert "Private name" not in msg and "Animation" in msg and "119" in msg
+        post.return_value = httpx.Response(429)
+        assert client.post("/api/v1/assistant", json=data, headers=h).status_code == 429
