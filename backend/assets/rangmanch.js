@@ -461,7 +461,8 @@ function listenOrRead(item){
   });
   jump.id="watchJump";el("save").after(jump);
   box.tabIndex=-1;
-  box.append(music?localPlayer(item):sampleReader(item));
+  const clip=music&&window.bachClips?.[item.id];
+  box.append(clip?recordingPlayer(item,clip,jump):music?localPlayer(item):sampleReader(item));
   box.append(node("h3",music?"Listen on":"Read on"),status,links);
   const params=new URLSearchParams({title:item.title,creator:item.subtitle||""});
   if(music&&item.minutes)params.set("seconds",Math.round(item.minutes*60));
@@ -491,7 +492,7 @@ function listenOrRead(item){
 
 function localPlayer(item){
   const box=node("div","","sampleBox"),input=node("input",""),player=node("audio","");
-  const note=node("small","Choose an audio file from your library. It stays on this device.");
+  const note=node("small","No automatic preview for this recording. Choose your own audio file or use the services below.");
   note.role="status";
   const choose=action("Choose audio file",()=>input.click());
   input.type="file";input.accept="audio/*";input.hidden=true;
@@ -565,5 +566,33 @@ function sampleReader(item){
   toggle.setAttribute("aria-expanded","false");
   box.append(toggle,note,body);
   releaseSample=()=>{body.replaceChildren();releaseSample=()=>{}};
+  return box;
+}
+
+function recordingPlayer(item,clip,jump){
+  const box=node("div","","sampleBox");
+  const audio=node("audio",""),note=node("small","J. S. Bach · Piano by Kimiko Ishizaka");
+  const credit=node("a","Open Goldberg · Public domain ↗");
+  credit.href="https://commons.wikimedia.org/?curid="+clip.page;
+  credit.target="_blank";credit.rel="noopener noreferrer";
+  audio.controls=true;audio.preload="none";
+  audio.setAttribute("aria-label",item.title+" · 30-second preview");
+  audio.src="/assets/clips/"+String(clip.number).padStart(2,"0")+".mp3";
+  const show=jump.onclick;
+  jump.textContent="▶ Play 30s preview";
+  jump.onclick=()=>{
+    show();
+    if(audio.paused)audio.play().catch(()=>{if(audio.error)note.textContent="Preview unavailable. Try the services below."});
+    else audio.pause();
+  };
+  audio.onplay=()=>{jump.textContent="Pause preview"};
+  audio.onpause=()=>{jump.textContent="▶ Play 30s preview"};
+  audio.onended=()=>{jump.textContent="↻ Replay preview"};
+  audio.onerror=()=>{if(audio.hasAttribute("src"))note.textContent="Preview unavailable. Try the services below."};
+  box.append(node("h3","30-second preview"),note,audio,credit);
+  releaseSample=()=>{
+    audio.pause();audio.removeAttribute("src");audio.load();
+    releaseSample=()=>{};
+  };
   return box;
 }

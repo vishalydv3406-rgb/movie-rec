@@ -263,6 +263,7 @@ function card(item,i){
   btn.append(cover,node("strong",item.title),
     node("small",[item.approximate?"Close match":"",(kind==="all" || browsingLibrary)?labels[item.kind]:"",item.subtitle,item.rating?"★ "+Number(item.rating).toFixed(1)+"/10":""].filter(Boolean).join(" · ")),
     node("span","","tag"));
+  if(item.kind==="music"&&window.bachClips?.[item.id])btn.append(node("small","▶ 30s preview","clipLabel"));
   btn.onclick=()=>openItem(item);
   btn.media=item;
   if(item.why)btn.append(node("small",item.why,"why"));
@@ -493,6 +494,15 @@ async function browse(more=false){
   el("note").textContent="Searching…";
   if(kind==="all" && q)return acrossCatalogs(q,req);
   const catalog=kind==="all"?"films":kind;
+  if(catalog==="music"&&(!q||q.toLowerCase()==="bach previews")&&window.bachClips){
+    items=Object.entries(window.bachClips).map(([id,c])=>({
+      id,kind:"music",title:c.title,subtitle:"Kimiko Ishizaka",minutes:c.minutes,genres:["Classical"],
+      poster:"https://is1-ssl.mzstatic.com/image/thumb/Music62/v4/a8/8a/62/a88a62ce-14e7-b7df-9d2c-77a8dd8c82f9/713757180337.jpg/300x300bb.jpg"
+    })).sort((a,b)=>window.bachClips[a.id].number-window.bachClips[b.id].number);
+    el("heading").textContent="Bach · Goldberg Variations";
+    el("note").textContent=items.length+" piano previews · Kimiko Ishizaka · Select a movement to listen";
+    draw();return;
+  }
   if(!q && catalog!=="films"){
     el("note").textContent="Search "+sources[kind]+" by title. ";
     const sample=node("button","Try “"+examples[kind]+"”");
@@ -521,8 +531,13 @@ async function browse(more=false){
     }
   }
 }
+el("previewShelf").onclick=()=>{
+  input.value="Bach previews";
+  el("spot").close();browse();
+};
 document.querySelectorAll("[data-kind]").forEach(button=>button.onclick=()=>{
   kind=button.dataset.kind;
+  el("previewShelf").hidden=kind!=="music"||!window.bachClips;
   const host={series:"static.tvmaze.com",novels:"covers.openlibrary.org",music:"is1-ssl.mzstatic.com",anime:"media.kitsu.app"}[kind];
   if(host&&!el("connect-"+kind)){
     const hint=document.createElement("link");hint.id="connect-"+kind;hint.rel="preconnect";

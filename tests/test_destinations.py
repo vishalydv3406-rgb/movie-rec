@@ -131,3 +131,23 @@ def test_sample_requires_permission_and_matching_work(client):
         assert client.get("/api/v1/sample/OL123W").json() == {"volume": "ijklmnop"}
         assert client.get("/api/v1/sample/OL124W").json() == {"volume": None}
         assert client.get("/api/v1/sample/bad").status_code == 422
+
+
+def test_public_domain_clip_manifest():
+    from pathlib import Path
+
+    assets = Path(links.__file__).parent / "assets"
+    data = (assets / "previews.js").read_text(encoding="utf8")
+    clips = json.loads(data.removeprefix("window.bachClips = ").strip().removesuffix(";"))
+    assert clips["1162186112"]["number"] == 1
+    assert len({clip["page"] for clip in clips.values()}) == len(clips)
+    for track, clip in clips.items():
+        assert track.isdigit()
+        title = clip["title"].split(": ", 1)[1]
+        movement = clip["number"]
+        if movement in (1, 32):
+            assert title.lower() == ("aria" if movement == 1 else "aria da capo")
+        else:
+            assert title.split()[:2] == ["Variatio", str(movement - 1)]
+        path = assets / "clips" / f"{movement:02}.mp3"
+        assert 359000 < path.stat().st_size < 363000

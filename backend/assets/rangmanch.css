@@ -914,3 +914,7 @@ iframe {
 .sampleBody iframe,.sampleBody article{height:min(57vh,560px);background:#faf5e9;color:#221f19;border-radius:10px}
 .sampleBody article{white-space:pre-line;overflow:auto;overscroll-behavior:contain;font:18px/1.7 Georgia,serif;padding:clamp(16px,4vw,36px);box-sizing:border-box}
 .sampleBody a{display:inline-block;margin-top:12px;text-decoration:underline;font-size:13px}
+
+#previewShelf:not([hidden]){display:block;margin:14px 0;padding:11px 18px;border-radius:24px;background:var(--gold);color:#17140e;font-weight:700}
+.film .clipLabel,.sampleBox a{color:var(--gold);font-size:13px}
+.sampleBox a{width:fit-content;text-decoration:underline}

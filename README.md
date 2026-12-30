@@ -167,3 +167,9 @@ The bundled data is historical. Live-only movies are outside the current trainin
 This project uses TMDB data and is not endorsed or certified by TMDB. The upstream notebook and pickle files remain for provenance. The server rebuilds an ID-aligned index and never executes the pickle files.
 
 
+
+### In-page music previews
+
+Open Search → Music → Browse 30-second previews. Select a movement and press Play. The player loads a short, locally served MP3 on demand. The same catalog IDs get previews in normal search and saved items.
+
+The first collection uses J. S. Bach’s Goldberg Variations (BWV 988, first edition 1741), performed by Kimiko Ishizaka for [Open Goldberg](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_01_Aria.ogg). Each clip links to its source. The optional build tool `scripts/build_previews.py` uses the free Wikimedia Commons API for recording metadata and public-domain files and Apple lookup for catalog IDs only. Run in a development environment with httpx and imageio-ffmpeg. No API key or converter is needed at runtime. Other tracks retain provider links and the local file option.
