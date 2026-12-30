@@ -179,7 +179,22 @@ def india_edition(page, title, author):
     return {}
 
 
-async def kindle(client, title, author):
+# Verified Amazon India ebooks keyed by Open Library work, independent of spelling.
+INDIA_KINDLE = {
+    "OL5735363W": "B002MQYOFW",  # The Hunger Games
+    "OL29983W": "B083QBL6L8",  # Little Women
+    "OL85892W": "B002RI9HRK",  # Dracula
+    "OL166894W": "B0HX3WVKTQ",  # Crime and Punishment
+    "OL8721462W": "B0HS8JKD8Y",  # Great Expectations
+    "OL82563W": "B019PIOJYU",  # Harry Potter and the Philosopher's Stone
+    "OL27482W": "B002RI9ZY0",  # The Hobbit
+    "OL21745884W": "B08FFJS3YW",  # Project Hail Mary
+}
+
+
+async def kindle(client, title, author, work):
+    if work in INDIA_KINDLE:
+        return {"Amazon Kindle": KINDLE + INDIA_KINDLE[work]}
     r = await client.get("https://www.amazon.in/s", params={"i": "digital-text", "k": title + " " + author})
     r.raise_for_status()
     return india_edition(r.text, title, author)
@@ -196,7 +211,7 @@ async def destinations(
     music = kind == "music"
     if not re.fullmatch(r"[0-9]{1,16}" if music else r"OL[0-9]{1,15}W", identifier):
         raise HTTPException(422, "Invalid catalog identifier")
-    key = cache.key("destinations", "v1", kind, identifier, title, creator, seconds)
+    key = cache.key("destinations", "v2", kind, identifier, title, creator, seconds)
     hit = await run_in_threadpool(cache.read, key)
     if hit:
         return hit
@@ -216,7 +231,7 @@ async def destinations(
         else:
             books, local, google = await asyncio.gather(
                 optional(editions(client, identifier)),
-                optional(kindle(client, title, creator)),
+                optional(kindle(client, title, creator, identifier)),
                 optional(google_edition(client, identifier)),
             )
             direct = {**google, **books, **local}

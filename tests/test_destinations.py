@@ -23,6 +23,21 @@ def test_edition_ids():
     assert not links.india_edition(row, "Project Hail Mary", "Other Author")
 
 
+def test_book_lookup_outage(client):
+    with (
+        patch.object(links.cache, "read", return_value=None),
+        patch.object(links.cache, "write"),
+        patch.object(links.httpx.AsyncClient, "get", side_effect=httpx.ReadTimeout("timeout")),
+    ):
+        path = "/api/v1/destinations/novels/"
+        book, google = client.get(path + "OL27482W?title=The+Hobbit").json()["links"]
+        assert book["direct"] and book["url"] == links.KINDLE + "B002RI9ZY0"
+        assert not google["direct"]
+        unknown = client.get(path + "OL999999999W?title=Other").json()["links"]
+        assert not any(item["direct"] for item in unknown)
+        assert client.get(path + "bad?title=Other").status_code == 422
+
+
 def test_recording():
     def page(name, owner):
         return json.dumps(
