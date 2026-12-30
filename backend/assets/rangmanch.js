@@ -223,7 +223,8 @@ function enhanceDetail(item){
     }catch(err){status.textContent=err.message}
     finally{busy=false}
   };
-  if(["films","cinema","series","anime"].includes(item.kind))box.append(watchOptions(item));
+  if(["music","novels"].includes(item.kind))box.append(listenOrRead(item));
+  else box.append(watchOptions(item));
   box.append(row,track);
   if(item.kind==="films"&&profile&&!vault&&features.cloud)row.append(action("Discuss",()=>{detail.close();discussion(item)}));
   queueMicrotask(()=>poster(item));
@@ -442,5 +443,44 @@ function watchOptions(item){
   form.append(add,status,node("small",vault?"Private profile · This view only.":"Only in this browser. Use public title links without personal tokens."),node("small",Object.values(providers).join(" · ")));
   tools.append(node("summary","Add a personal OTT link"),form);
   render();box.append(indiaOffers(item),list,tools);
+  return box;
+}
+
+// Load only when a track or book is opened. Provider searches never masquerade as direct matches.
+function listenOrRead(item){
+  const music=item.kind==="music";
+  const box=node("section","","watchOptions indiaOffers");
+  const status=node("small","");status.role="status";
+  const links=node("div","","platforms");
+  const jump=action(music?"Listen now":"Read now",()=>{
+    box.focus({preventScroll:true});
+    box.scrollIntoView({block:"center"});
+  });
+  jump.id="watchJump";el("save").after(jump);
+  box.tabIndex=-1;
+  box.append(node("h3",music?"Listen on":"Read on"),status,links);
+  const params=new URLSearchParams({title:item.title,creator:item.subtitle||""});
+  if(music&&item.minutes)params.set("seconds",Math.round(item.minutes*60));
+  function provider(name,url,direct){
+    const link=node("a","");
+    link.target="_blank";link.rel="noopener noreferrer";link.href=url;
+    link.append(node("strong",name),node("small",direct?(music?"Open track ↗":"Open book ↗"):"Search ↗"));
+    return link;
+  }
+  async function load(){
+    status.textContent=music?"Matching tracks…":"Checking editions…";
+    links.replaceChildren();
+    if(music&&/^\d+$/.test(item.id))links.append(provider("Apple Music","https://music.apple.com/in/song/"+item.id,true));
+    try{
+      const data=await api("destinations/"+item.kind+"/"+encodeURIComponent(item.id)+"?"+params);
+      if(!box.isConnected)return;
+      links.replaceChildren(...data.links.map(i=>provider(i.name,i.url,i.direct)));
+      status.textContent=data.links.every(i=>i.direct)?"":"Search links are shown where an exact match was unavailable.";
+    }catch{
+      status.textContent="Couldn’t check every service.";
+      links.append(action("Retry",load));
+    }
+  }
+  load();
   return box;
 }

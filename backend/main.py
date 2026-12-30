@@ -22,6 +22,7 @@ from . import (
     archive_page,
     auth,
     community,
+    destinations,
     discovery,
     library,
     live,
@@ -109,7 +110,11 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
                 response.headers["Vercel-CDN-Cache-Control"] = (
                     "public, s-maxage=600, stale-while-revalidate=3600"
                 )
-        elif path.startswith("/api/v1/watch/") and request.method == "GET" and response.status_code == 200:
+        elif (
+            path.startswith(("/api/v1/watch/", "/api/v1/destinations/"))
+            and request.method == "GET"
+            and response.status_code == 200
+        ):
             response.headers["Cache-Control"] = (
                 "public, max-age=300, s-maxage=900, stale-while-revalidate=300"
             )
@@ -169,6 +174,7 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
     app.include_router(discovery.router)
     app.include_router(community.router)
     app.include_router(services.router)
+    app.include_router(destinations.router)
     app.include_router(releases.router)
     app.include_router(watch.router)
 
