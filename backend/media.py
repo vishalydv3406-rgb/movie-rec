@@ -357,7 +357,7 @@ async def trailer(kind: Literal["films", "series", "cinema"], identifier: str):
     if hit is not None:
         return hit
     try:
-        async with httpx.AsyncClient(timeout=5) as client:
+        async with httpx.AsyncClient(timeout=5, follow_redirects=True) as client:
             response = await client.get(f"https://v3-cinemeta.strem.io/meta/{media_type}/{imdb}.json")
             response.raise_for_status()
             meta = response.json()["meta"]

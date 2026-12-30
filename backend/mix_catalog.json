@@ -1,0 +1,487 @@
+{
+  "space": {
+    "series": {
+      "kind": "series",
+      "id": "tt5753856",
+      "title": "Dark",
+      "subtitle": "2017",
+      "poster": "https://static.tvmaze.com/uploads/images/medium_portrait/504/1262352.jpg",
+      "backup": "https://static.tvmaze.com/uploads/images/original_untouched/504/1262352.jpg",
+      "rating": 8.2,
+      "minutes": 56,
+      "genres": [
+        "Drama",
+        "Science-Fiction",
+        "Supernatural"
+      ],
+      "reason": "A family mystery makes the consequences of time travel feel personal."
+    },
+    "anime": {
+      "kind": "anime",
+      "id": "5646",
+      "title": "Steins;Gate",
+      "subtitle": "2011",
+      "poster": "https://media.kitsu.app/anime/poster_images/5646/medium.jpg",
+      "backup": "https://media.kitsu.app/anime/poster_images/5646/large.jpg",
+      "rating": 8.2,
+      "minutes": 24,
+      "genres": [],
+      "video": "27OZc-ku6is",
+      "reason": "A small change to the past puts friendships and the future at risk."
+    },
+    "music": {
+      "kind": "music",
+      "id": "1533984915",
+      "title": "S.T.A.Y.",
+      "subtitle": "Hans Zimmer",
+      "poster": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/f4/5b/73/f45b735a-8d7a-9713-b217-0f8e1593c28b/794043201943.jpg/300x300bb.jpg",
+      "backup": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/f4/5b/73/f45b735a-8d7a-9713-b217-0f8e1593c28b/794043201943.jpg/60x60bb.jpg",
+      "minutes": 6.4,
+      "genres": [
+        "Soundtrack"
+      ],
+      "reason": "The score builds from a quiet pulse into a sense of distance and longing."
+    },
+    "novels": {
+      "kind": "novels",
+      "id": "OL21745884W",
+      "title": "Project Hail Mary",
+      "subtitle": "Andy Weir",
+      "poster": "https://covers.openlibrary.org/b/id/11200092-M.jpg?default=false",
+      "backup": "https://books.google.com/books/content?vid=ISBN9781529100631&printsec=frontcover&img=1&zoom=1",
+      "genres": [],
+      "reason": "An isolated astronaut must solve a planetary crisis with science and an unlikely friendship."
+    }
+  },
+  "mystery": {
+    "series": {
+      "kind": "series",
+      "id": "tt1475582",
+      "title": "Sherlock",
+      "subtitle": "2010",
+      "poster": "https://static.tvmaze.com/uploads/images/medium_portrait/171/428042.jpg",
+      "backup": "https://static.tvmaze.com/uploads/images/original_untouched/171/428042.jpg",
+      "rating": 8.9,
+      "minutes": 90,
+      "genres": [
+        "Drama",
+        "Crime",
+        "Mystery"
+      ],
+      "reason": "Small clues invite you to solve each case alongside an obsessive detective."
+    },
+    "anime": {
+      "kind": "anime",
+      "id": "10",
+      "title": "Monster",
+      "subtitle": "2004",
+      "poster": "https://media.kitsu.app/anime/poster_images/10/medium.jpg",
+      "backup": "https://media.kitsu.app/anime/poster_images/10/large.jpg",
+      "rating": 8.3,
+      "minutes": 24,
+      "genres": [],
+      "video": "9aS-EgdAq6U",
+      "reason": "A doctor follows a trail of crimes back to a decision he once made."
+    },
+    "music": {
+      "kind": "music",
+      "id": "1833087396",
+      "title": "Pursuit",
+      "subtitle": "David Arnold & Michael Price",
+      "poster": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/2c/f0/4d/2cf04d97-4ec2-c9c4-2abf-d95024a4cb69/248.jpg/300x300bb.jpg",
+      "backup": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/2c/f0/4d/2cf04d97-4ec2-c9c4-2abf-d95024a4cb69/248.jpg/60x60bb.jpg",
+      "minutes": 1.8,
+      "genres": [
+        "Soundtrack"
+      ],
+      "reason": "The urgent rhythm gives a detective chase its momentum."
+    },
+    "novels": {
+      "kind": "novels",
+      "id": "OL262454W",
+      "title": "The Hound of the Baskervilles",
+      "subtitle": "Arthur Conan Doyle",
+      "poster": "https://covers.openlibrary.org/b/id/8063264-M.jpg?default=false",
+      "backup": "https://books.google.com/books/content?vid=ISBN9781521895375&printsec=frontcover&img=1&zoom=1",
+      "genres": [],
+      "reason": "A seemingly supernatural threat puts careful deduction to the test."
+    }
+  },
+  "romance": {
+    "series": {
+      "kind": "series",
+      "id": "tt9059760",
+      "title": "Normal People",
+      "subtitle": "2020",
+      "poster": "https://static.tvmaze.com/uploads/images/medium_portrait/249/623354.jpg",
+      "backup": "https://static.tvmaze.com/uploads/images/original_untouched/249/623354.jpg",
+      "rating": 8,
+      "minutes": 28,
+      "genres": [
+        "Drama",
+        "Romance"
+      ],
+      "reason": "Two people keep reconnecting as timing and insecurity pull them apart."
+    },
+    "anime": {
+      "kind": "anime",
+      "id": "11614",
+      "title": "Kimi no Na wa.",
+      "subtitle": "2016",
+      "poster": "https://media.kitsu.app/anime/poster_images/11614/medium.jpg",
+      "backup": "https://media.kitsu.app/anime/poster_images/11614/large.jpg",
+      "rating": 8.3,
+      "minutes": 106,
+      "genres": [],
+      "video": "3KR8_igDs1Y",
+      "reason": "An unexpected connection crosses distance and time."
+    },
+    "music": {
+      "kind": "music",
+      "id": "1071074558",
+      "title": "Agar Tum Saath Ho",
+      "subtitle": "Alka Yagnik & Arijit Singh",
+      "poster": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/cb/ac/67/cbac673a-9213-7118-bb4e-2440273afb03/8902894357470_cover.jpg/300x300bb.jpg",
+      "backup": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/cb/ac/67/cbac673a-9213-7118-bb4e-2440273afb03/8902894357470_cover.jpg/60x60bb.jpg",
+      "minutes": 5.7,
+      "genres": [
+        "Bollywood"
+      ],
+      "reason": "Two voices bring out the longing on both sides of a relationship."
+    },
+    "novels": {
+      "kind": "novels",
+      "id": "OL66554W",
+      "title": "Pride and Prejudice",
+      "subtitle": "Jane Austen",
+      "poster": "https://covers.openlibrary.org/b/id/14348537-M.jpg?default=false",
+      "backup": "https://books.google.com/books/content?vid=ISBN9781937775636&printsec=frontcover&img=1&zoom=1",
+      "genres": [],
+      "reason": "First impressions give way to a slower understanding of love."
+    }
+  },
+  "adventure": {
+    "series": {
+      "kind": "series",
+      "id": "tt5180504",
+      "title": "The Witcher",
+      "subtitle": "2019",
+      "poster": "https://static.tvmaze.com/uploads/images/medium_portrait/594/1486674.jpg",
+      "backup": "https://static.tvmaze.com/uploads/images/original_untouched/594/1486674.jpg",
+      "rating": 7.8,
+      "minutes": 57,
+      "genres": [
+        "Drama",
+        "Action",
+        "Fantasy"
+      ],
+      "reason": "A wandering monster hunter finds unexpected bonds in a dangerous world."
+    },
+    "anime": {
+      "kind": "anime",
+      "id": "12",
+      "title": "One Piece",
+      "subtitle": "1999",
+      "poster": "https://media.kitsu.app/anime/poster_images/12/medium.jpg",
+      "backup": "https://media.kitsu.app/anime/poster_images/12/large.jpg",
+      "rating": 8.4,
+      "minutes": 24,
+      "genres": [],
+      "video": "CmTeYj2FmRc",
+      "reason": "A voyage for treasure becomes a story about the crew you choose."
+    },
+    "music": {
+      "kind": "music",
+      "id": "323714151",
+      "title": "The Breaking of the Fellowship (feat. \"In Dreams\")",
+      "subtitle": "Howard Shore",
+      "poster": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/cd/de/f5/cddef582-a63b-1119-8983-53105a8f494d/mzi.bwecfgra.jpg/300x300bb.jpg",
+      "backup": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/cd/de/f5/cddef582-a63b-1119-8983-53105a8f494d/mzi.bwecfgra.jpg/60x60bb.jpg",
+      "minutes": 7.3,
+      "genres": [
+        "Original Score"
+      ],
+      "reason": "The orchestral theme captures both the wonder of a quest and the ache of leaving home."
+    },
+    "novels": {
+      "kind": "novels",
+      "id": "OL27482W",
+      "title": "The Hobbit",
+      "subtitle": "J.R.R. Tolkien",
+      "poster": "https://covers.openlibrary.org/b/id/14627509-M.jpg?default=false",
+      "backup": "https://books.google.com/books/content?vid=ISBN5550277689&printsec=frontcover&img=1&zoom=1",
+      "genres": [],
+      "reason": "A reluctant traveler finds courage far from home."
+    }
+  },
+  "action": {
+    "series": {
+      "kind": "series",
+      "id": "tt9288030",
+      "title": "Reacher",
+      "subtitle": "2022",
+      "poster": "https://static.tvmaze.com/uploads/images/medium_portrait/636/1591350.jpg",
+      "backup": "https://static.tvmaze.com/uploads/images/original_untouched/636/1591350.jpg",
+      "rating": 8.1,
+      "minutes": 48,
+      "genres": [
+        "Drama",
+        "Action",
+        "Thriller"
+      ],
+      "reason": "A lone investigator pairs physical confrontations with tactical thinking."
+    },
+    "anime": {
+      "kind": "anime",
+      "id": "7442",
+      "title": "Attack on Titan",
+      "subtitle": "2013",
+      "poster": "https://media.kitsu.app/anime/poster_images/7442/medium.jpg",
+      "backup": "https://media.kitsu.app/anime/poster_images/7442/large.jpg",
+      "rating": 8.4,
+      "minutes": 24,
+      "genres": [],
+      "video": "LHtdKWJdif4",
+      "reason": "A community under siege faces impossible choices about survival."
+    },
+    "music": {
+      "kind": "music",
+      "id": "1440721538",
+      "title": "Mission:Impossible Theme",
+      "subtitle": "Michael Giacchino",
+      "poster": "https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/73/0b/68/730b687a-f83c-5779-dc41-483b955425da/00030206673395.rgb.jpg/300x300bb.jpg",
+      "backup": "https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/73/0b/68/730b687a-f83c-5779-dc41-483b955425da/00030206673395.rgb.jpg/60x60bb.jpg",
+      "minutes": 0.9,
+      "genres": [
+        "Soundtrack"
+      ],
+      "reason": "The uneven pulse keeps the tension of a mission running against the clock."
+    },
+    "novels": {
+      "kind": "novels",
+      "id": "OL5735363W",
+      "title": "The Hunger Games",
+      "subtitle": "Suzanne Collins",
+      "poster": "https://covers.openlibrary.org/b/id/12646537-M.jpg?default=false",
+      "backup": "https://books.google.com/books/content?vid=ISBN8804594101&printsec=frontcover&img=1&zoom=1",
+      "genres": [],
+      "reason": "Survival depends as much on strategy as on strength."
+    }
+  },
+  "family": {
+    "series": {
+      "kind": "series",
+      "id": "tt5421602",
+      "title": "Anne with an E",
+      "subtitle": "2017",
+      "poster": "https://static.tvmaze.com/uploads/images/medium_portrait/213/533113.jpg",
+      "backup": "https://static.tvmaze.com/uploads/images/original_untouched/213/533113.jpg",
+      "rating": 7.9,
+      "minutes": 57,
+      "genres": [
+        "Drama",
+        "Family",
+        "History"
+      ],
+      "reason": "An imaginative outsider searches for a place to belong."
+    },
+    "anime": {
+      "kind": "anime",
+      "id": "482",
+      "title": "My Neighbor Totoro",
+      "subtitle": "1988",
+      "poster": "https://media.kitsu.app/anime/poster_images/482/medium.jpg",
+      "backup": "https://media.kitsu.app/anime/poster_images/482/large.jpg",
+      "rating": 8.2,
+      "minutes": 86,
+      "genres": [],
+      "video": "92a7Hj0ijLs",
+      "reason": "Two sisters find comfort in the mysteries around their new home."
+    },
+    "music": {
+      "kind": "music",
+      "id": "1452873021",
+      "title": "You've Got a Friend In Me",
+      "subtitle": "Randy Newman",
+      "poster": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/c5/e3/b2/c5e3b283-202e-ab76-fef2-3300b83c22e1/06PNDIM00030.rgb.jpg/300x300bb.jpg",
+      "backup": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/c5/e3/b2/c5e3b283-202e-ab76-fef2-3300b83c22e1/06PNDIM00030.rgb.jpg/60x60bb.jpg",
+      "minutes": 2.1,
+      "genres": [
+        "Musicals"
+      ],
+      "reason": "A warm, playful song about having someone in your corner."
+    },
+    "novels": {
+      "kind": "novels",
+      "id": "OL29983W",
+      "title": "Little Women",
+      "subtitle": "Louisa May Alcott",
+      "poster": "https://covers.openlibrary.org/b/id/8775559-M.jpg?default=false",
+      "backup": "https://books.google.com/books/content?vid=ISBN9380028997&printsec=frontcover&img=1&zoom=1",
+      "genres": [],
+      "reason": "Four sisters grow up together while choosing very different futures."
+    }
+  },
+  "horror": {
+    "series": {
+      "kind": "series",
+      "id": "tt6763664",
+      "title": "The Haunting of Hill House",
+      "subtitle": "2018",
+      "poster": "https://static.tvmaze.com/uploads/images/medium_portrait/498/1246083.jpg",
+      "backup": "https://static.tvmaze.com/uploads/images/original_untouched/498/1246083.jpg",
+      "rating": 8.3,
+      "minutes": 58,
+      "genres": [
+        "Drama",
+        "Horror",
+        "Mystery"
+      ],
+      "reason": "A haunted house ties supernatural dread to a family’s memories."
+    },
+    "anime": {
+      "kind": "anime",
+      "id": "6462",
+      "title": "Another",
+      "subtitle": "2012",
+      "poster": "https://media.kitsu.app/anime/poster_images/6462/medium.jpg",
+      "backup": "https://media.kitsu.app/anime/poster_images/6462/large.jpg",
+      "rating": 7.5,
+      "minutes": 24,
+      "genres": [],
+      "video": "UGoAl3L13bc",
+      "reason": "A classroom mystery slowly turns ordinary routines into threats."
+    },
+    "music": {
+      "kind": "music",
+      "id": "333906303",
+      "title": "Halloween II Theme",
+      "subtitle": "John Carpenter & Alan Howarth",
+      "poster": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/ed/61/2a/ed612ab2-69e3-881f-8fda-cd6723deb7ef/844185051637.jpg/300x300bb.jpg",
+      "backup": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/ed/61/2a/ed612ab2-69e3-881f-8fda-cd6723deb7ef/844185051637.jpg/60x60bb.jpg",
+      "minutes": 4.5,
+      "genres": [
+        "Soundtrack"
+      ],
+      "reason": "A repeating theme sustains the feeling that danger is close."
+    },
+    "novels": {
+      "kind": "novels",
+      "id": "OL85892W",
+      "title": "Dracula",
+      "subtitle": "Bram Stoker",
+      "poster": "https://covers.openlibrary.org/b/id/12216503-M.jpg?default=false",
+      "backup": "https://books.google.com/books/content?vid=ISBN1983014001&printsec=frontcover&img=1&zoom=1",
+      "genres": [],
+      "reason": "Letters and journals reveal a creeping supernatural danger."
+    }
+  },
+  "crime": {
+    "series": {
+      "kind": "series",
+      "id": "tt0903747",
+      "title": "Breaking Bad",
+      "subtitle": "2008",
+      "poster": "https://static.tvmaze.com/uploads/images/medium_portrait/501/1253519.jpg",
+      "backup": "https://static.tvmaze.com/uploads/images/original_untouched/501/1253519.jpg",
+      "rating": 9.2,
+      "minutes": 60,
+      "genres": [
+        "Drama",
+        "Crime",
+        "Thriller"
+      ],
+      "reason": "A secret life tests the boundaries between ambition and loyalty."
+    },
+    "anime": {
+      "kind": "anime",
+      "id": "1376",
+      "title": "Death Note",
+      "subtitle": "2006",
+      "poster": "https://media.kitsu.app/anime/poster_images/1376/medium.jpg",
+      "backup": "https://media.kitsu.app/anime/poster_images/1376/large.jpg",
+      "rating": 8.3,
+      "minutes": 23,
+      "genres": [],
+      "video": "NlJZ-YgAt-c",
+      "reason": "A battle of wits asks who gets to decide what justice means."
+    },
+    "music": {
+      "kind": "music",
+      "id": "1440844677",
+      "title": "Love Theme from \"The Godfather\"",
+      "subtitle": "Nino Rota & Carlo Savina",
+      "poster": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/2f/60/1d/2f601d13-4531-dbdc-bb25-334be4a1018f/00602547196729.rgb.jpg/300x300bb.jpg",
+      "backup": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/2f/60/1d/2f601d13-4531-dbdc-bb25-334be4a1018f/00602547196729.rgb.jpg/60x60bb.jpg",
+      "minutes": 2.6,
+      "genres": [
+        "Soundtrack"
+      ],
+      "reason": "The tender melody contrasts with the violence of a crime family’s world."
+    },
+    "novels": {
+      "kind": "novels",
+      "id": "OL166894W",
+      "title": "Crime and Punishment",
+      "subtitle": "Fyodor Dostoevsky",
+      "poster": "https://covers.openlibrary.org/b/id/9411873-M.jpg?default=false",
+      "backup": "https://books.google.com/books/content?vid=ISBN9781537345857&printsec=frontcover&img=1&zoom=1",
+      "genres": [],
+      "reason": "A crime sets off a psychological struggle with guilt and justification."
+    }
+  },
+  "drama": {
+    "series": {
+      "kind": "series",
+      "id": "tt14452776",
+      "title": "The Bear",
+      "subtitle": "2022",
+      "poster": "https://static.tvmaze.com/uploads/images/medium_portrait/629/1574642.jpg",
+      "backup": "https://static.tvmaze.com/uploads/images/original_untouched/629/1574642.jpg",
+      "rating": 7.3,
+      "minutes": 35,
+      "genres": [
+        "Drama",
+        "Comedy",
+        "Food"
+      ],
+      "reason": "A pressure-filled kitchen exposes strained relationships and personal ambition."
+    },
+    "anime": {
+      "kind": "anime",
+      "id": "11380",
+      "title": "3-gatsu no Lion",
+      "subtitle": "2016",
+      "poster": "https://media.kitsu.app/anime/poster_images/11380/medium.jpg",
+      "backup": "https://media.kitsu.app/anime/poster_images/11380/large.jpg",
+      "rating": 8.2,
+      "minutes": 25,
+      "genres": [],
+      "video": "ZL5nnx4vd7k",
+      "reason": "A young professional player balances competition with isolation."
+    },
+    "music": {
+      "kind": "music",
+      "id": "395740962",
+      "title": "In the Hall of the Mountain King",
+      "subtitle": "Trent Reznor & Atticus Ross",
+      "poster": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/c8/d6/ab/c8d6abf5-f991-429f-a47d-c3ee25777343/859704488368_cover.jpg/300x300bb.jpg",
+      "backup": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/c8/d6/ab/c8d6abf5-f991-429f-a47d-c3ee25777343/859704488368_cover.jpg/60x60bb.jpg",
+      "minutes": 2.4,
+      "genres": [
+        "Soundtrack"
+      ],
+      "reason": "The arrangement builds pressure as a familiar melody speeds up."
+    },
+    "novels": {
+      "kind": "novels",
+      "id": "OL8721462W",
+      "title": "Great Expectations",
+      "subtitle": "Charles Dickens",
+      "poster": "https://covers.openlibrary.org/b/id/13322313-M.jpg?default=false",
+      "backup": "https://books.google.com/books/content?vid=ISBN1909399515&printsec=frontcover&img=1&zoom=1",
+      "genres": [],
+      "reason": "An unexpected opportunity tests ambition against loyalty and self-worth."
+    }
+  }
+}

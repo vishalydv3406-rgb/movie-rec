@@ -219,7 +219,7 @@ def assistant(body: Chat, user: Owner, request: Request):
     return explain(config, body.turns[-1], shortlist, "movie")
 
 
-def explain(config, question, shortlist, category):
+def explain(config, question, shortlist, category, anchor=None):
     base, token, model = config
     from .discovery import GENRES, intent
 
@@ -228,10 +228,12 @@ def explain(config, question, shortlist, category):
     genres = [g for g in GENRES if re.search(r"\b" + re.escape(g.casefold()) + r"s?\b", query)]
     # No raw chat, identifiers, credentials or account history in the third-party payload.
     preferences = dict(mood=mood, genres=genres, max_minutes=minutes or None, language=language)
+    if anchor:
+        preferences["liked_movie"] = anchor
     messages = [
         dict(
             role="system",
-            content=f"Choose ONE {category} from the supplied ranked shortlist. Use preferences when available, otherwise favor the first film. Copy the selected title exactly, including punctuation, and explain why it fits in two short spoiler-free sentences. Only use the supplied details. No links.",
+            content=f"Choose ONE {category} from the supplied ranked shortlist. When a liked_movie is supplied, explain its connection to your selection. Use preferences when available, otherwise favor the first film. Copy the selected title exactly, including punctuation, and explain why it fits in two short spoiler-free sentences. Only use the supplied details. No links.",
         ),
         dict(role="user", content=json.dumps(dict(preferences=preferences, shortlist=shortlist))),
     ]
@@ -263,6 +265,7 @@ def explain(config, question, shortlist, category):
 
 
 class FreePick(auth.Payload):
+    anchor: int | None = None
     kind: Literal["films", "series", "anime", "music", "novels"]
     query: str = Field(min_length=1, max_length=280, pattern=r"\S")
     ids: list[int] = Field(default_factory=list, max_length=5)
@@ -399,6 +402,7 @@ async def free_pick(body: FreePick, request: Request):
             body.query,
             shortlist,
             CATEGORY[body.kind],
+            cards([body.anchor])[0]["title"] if body.anchor else None,
         )
     except HTTPException as exc:
         return {"items": picks, "answer": "", "busy": exc.status_code == 429}

@@ -880,3 +880,19 @@ iframe {
 #studio[data-view="Ask Rangmanch"] .stack strong {scroll-margin-top:54px}
 #studio[data-view="Ask Rangmanch"] .stack p {padding-right:44px}
 #studio[data-view="Ask Rangmanch"] .stack {grid-template-columns:minmax(0,1fr)}
+.tasteMix{display:grid;gap:10px;scroll-margin-top:56px}
+.tasteMix h3{margin:4px 0 8px;padding-right:40px}
+.mixPick{display:grid;grid-template-columns:68px minmax(0,1fr);gap:15px;padding:12px;width:100%;height:auto;white-space:normal;text-align:left}
+.mixPick img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px}
+.mixPick>span{display:grid;gap:4px;line-height:1.4}
+.mixPick strong{font-size:1.1rem}
+.mixPick small:first-child{color:var(--gold);text-transform:uppercase;letter-spacing:.1em}
+.mixPick span span{font-size:.9rem;font-weight:400;color:var(--ink)}
+.watchOptions{border-block:1px solid var(--line);padding:16px 0;margin:18px 0}
+.watchOptions h3{margin:0 0 8px}
+.watchOptions summary{cursor:pointer;color:var(--gold);padding:10px 0}
+.watchOptions .stack label{display:grid;grid-template-columns:minmax(0,1fr)}
+.watchOptions small{line-height:1.5}
+.watchOptions .actions{flex-wrap:wrap}
+.watchOptions .actions button{min-width:36px;padding:4px}
+#video iframe{display:block;margin-bottom:10px}

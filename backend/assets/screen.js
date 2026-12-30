@@ -326,7 +326,7 @@ function feature(index) {
 function playFilm(i) {
   window.playRequest = i;
   openItem(i);
-  if (!i.video) el("video").append(node("p", "Looking for a trailer…"));
+  if (!el("video").childElementCount) el("video").append(node("p", "Looking for a trailer…"));
   setTimeout(() => {
     if (window.playRequest === i && el("video").querySelector("p"))
       el("video").replaceChildren(

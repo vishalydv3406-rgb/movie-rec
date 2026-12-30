@@ -387,15 +387,17 @@ function openItem(item){
     if(selected===item && /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(url)){
       link.href=url; link.textContent="Watch trailer on YouTube ↗";
       embedTrailer(url.slice(-11));
-      if(item===window.playRequest&&detail.open)el('video').querySelector('button')?.click();
+      if(item===window.playRequest)queueMicrotask(()=>{
+        if(selected===item&&detail.open&&!el("video").querySelector("iframe"))el("video").querySelector("button")?.click();
+      });
     }
   }
   if(item.video)direct("https://www.youtube.com/watch?v="+item.video);
   if(["films","cinema","series"].includes(item.kind)){
     api("trailer/"+item.kind+"/"+encodeURIComponent(item.id)).then(async data=>{
       if(selected===item)showCredits(item,data);
-      if(data.video&&!seasonLabel)direct("https://www.youtube.com/watch?v="+data.video);
-      else if(item.kind==="films"){
+      if(data.video)direct("https://www.youtube.com/watch?v="+data.video);
+      else if(item.kind==="films"&&!item.video){
         const response=await fetch("/movie/id/"+item.id);
         if(response.ok)direct((await response.json()).trailer_url);
       }

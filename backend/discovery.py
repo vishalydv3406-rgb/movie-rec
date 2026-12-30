@@ -293,7 +293,7 @@ def explore(body: Explore):
         )
 
     match = re.search(
-        r"(?:like|similar to|watched|loved)\s+([^.,!?]+?)(?=\s+(?:under|within|less than|but|with)\b|[.,!?]|$)",
+        r"\b(?:liked?|similar to|watched|loved?|enjoyed|my favou?rite (?:movie|film) is)\s+(?:the (?:film|movie) )?([^.,!?]+?)(?=\s+(?:under|within|less than|but|with|and (?:want|need|suggest|recommend))\b|[.,!?]|$)",
         q,
     )
     anchor = lookup(match[1]) if match else (lookup(q) if not explicit and not mood else None)
@@ -430,3 +430,75 @@ def shelves():
         for label, rows in groups.items()
         if rows
     }
+
+
+class Mix(Payload):
+    anchor: int
+    candidates: list[int] = Field(min_length=1, max_length=20)
+    favorites: list[int] = Field(default_factory=list, max_length=30)
+    seen: list[str] = Field(default_factory=list, max_length=600)
+
+
+@lru_cache(maxsize=1)
+def mix_catalog():
+    return json.loads((ROOT / "mix_catalog.json").read_text(encoding="utf8"))
+
+
+@router.post("/mix")
+def mix(body: Mix):
+    films, _ = searchable()
+    if body.anchor not in films:
+        raise HTTPException(404, "Unknown starting film")
+    seed = profile_card(films[body.anchor])
+    liked = Counter(g for i in set(body.favorites) if i in films and i != body.anchor for g in facets()[i][2])
+    seen = set(body.seen)
+    choices = [profile_card(films[i]) for i in body.candidates if i in films and i != body.anchor]
+    if not choices:
+        raise HTTPException(422, "No matching films")
+    genres = set(seed["genres"])
+
+    def rank(item):
+        overlap = genres.intersection(item["genres"])
+        affinity = sum(min(3, liked[g]) for g in item["genres"])
+        return (f"films:{item['id']}" not in seen, len(overlap) + affinity * 0.3)
+
+    movie = max(choices, key=rank)
+    shared = [g.lower() for g in movie["genres"] if g in genres]
+    preferred = next((g for g in movie["genres"] if liked[g]), None)
+    reason = (
+        "Both films blend " + ", ".join(shared[:-1]) + " and " + shared[-1] + "."
+        if len(shared) > 1
+        else "Both films explore " + shared[0] + "."
+        if shared
+        else "A related story from the archive’s theme search."
+    )
+    if preferred:
+        reason += f" Your high ratings also favor {preferred.lower()}."
+    if body.anchor == 157336 and movie["title"] == "The Martian":
+        reason = (
+            "Like Cooper, a stranded astronaut depends on ingenuity and people back on Earth to get home."
+            + (f" You also rate {preferred.lower()} highly." if preferred else "")
+        )
+    movie["reason"] = reason
+    result = [movie]
+    library = mix_catalog()
+
+    aliases = {
+        "space": {"Science Fiction"},
+        "mystery": {"Thriller", "Mystery"},
+        "adventure": {"Fantasy", "Adventure"},
+        "family": {"Comedy", "Animation", "Family"},
+        "drama": {"Drama", "History", "Music"},
+    }
+
+    def priority(theme):
+        tags = aliases.get(theme, {theme.title()})
+        score = 2 * len(tags & genres) + min(3, sum(liked[g] for g in tags)) * 0.45
+        return (bool(tags & genres), score + (1 if theme == "space" else 0), theme != "drama")
+
+    order = sorted(TOPICS, key=priority, reverse=True)
+    for kind in ("series", "anime", "music", "novels"):
+        theme = next((t for t in order if f"{kind}:{library[t][kind]['id']}" not in seen), order[0])
+        item = library[theme][kind]
+        result.append(dict(**item, connection=TOPICS[theme][0]))
+    return dict(title=seed["title"], items=result)

@@ -155,12 +155,18 @@ async function recommend(request){
 
 function embedTrailer(id){
   const box=el("video");
-  box.replaceChildren(action("▶ Play here",()=>{
+  if(box.querySelector("iframe"))return;
+  const play=action("▶ Play trailer here",()=>{
     const player=node("iframe","");
-    player.src="https://www.youtube-nocookie.com/embed/"+id+"?autoplay=0";
-    player.allow="fullscreen";player.title="Trailer";
-    box.replaceChildren(player);player.scrollIntoView({block:"center"});
-  }));
+    player.src="https://www.youtube-nocookie.com/embed/"+id+"?autoplay=1&playsinline=1&rel=0&origin="+encodeURIComponent(location.origin);
+    player.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";
+    player.allowFullscreen=true;player.referrerPolicy="strict-origin-when-cross-origin";player.title="YouTube trailer";
+    const stop=action("Close trailer",()=>{box.replaceChildren(play);play.focus()});
+    box.replaceChildren(player,stop);
+    player.scrollIntoView({block:"center"});
+  });
+  play.className="gold";
+  box.replaceChildren(play);
 }
 detail.onclose=()=>{if(!detail.open){el("video").replaceChildren();selected=null;window.dismissFeature?.()}};
 function showCredits(item,data){
@@ -221,6 +227,7 @@ function enhanceDetail(item){
     }catch(err){status.textContent=err.message}
     finally{busy=false}
   };
+  if(["films","cinema","series","anime"].includes(item.kind))box.append(watchOptions(item));
   box.append(row,track);
   if(item.kind==="films"&&profile&&!vault&&features.cloud)row.append(action("Discuss",()=>{detail.close();discussion(item)}));
   queueMicrotask(()=>poster(item));
@@ -333,3 +340,63 @@ if(/^#films=\d{1,10}(,\d{1,10}){0,39}$/.test(location.hash)){
   }).catch(()=>el("note").textContent="Cannot load shared films.");
 }
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+
+// Provider shortcuts are searches. Only the viewer can add a direct watch URL.
+function watchOptions(item){
+  const providers={
+    "netflix.com":"Netflix","primevideo.com":"Prime Video","amazon.in":"Amazon India",
+    "hotstar.com":"JioHotstar","sonyliv.com":"Sony LIV","zee5.com":"ZEE5",
+    "crunchyroll.com":"Crunchyroll","tv.apple.com":"Apple TV","disneyplus.com":"Disney+",
+    "jiocinema.com":"JioCinema","mxplayer.in":"MX Player","mubi.com":"MUBI",
+    "hulu.com":"Hulu","hbomax.com":"HBO Max","max.com":"Max","paramountplus.com":"Paramount+"
+  };
+  const box=node("section","","watchOptions");
+  const scope="rangmanch.links.v1."+JSON.stringify([profile||null,key(item)]);
+  const list=node("div","","actions");
+  const tools=node("details","");
+  const form=node("form","","stack");
+  const url=field(form,"OTT title URL",node("input",""));
+  url.type="url";url.required=true;url.maxLength=1500;url.placeholder="https://www.netflix.com/title/…";
+  const status=node("small","");
+  status.role="status";
+  function provider(raw){
+    try{
+      const u=new URL(raw);
+      if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname==="/")return;
+      const domain=Object.keys(providers).find(d=>u.hostname===d||u.hostname.endsWith("."+d));
+      if(domain)return providers[domain];
+    }catch{}
+  }
+  let links=[];
+  if(!vault){
+    try{links=JSON.parse(storage.get(scope)||"[]").filter(s=>typeof s==="string"&&provider(s)).slice(0,8)}catch{}
+  }
+  function update(next){
+    if(!vault&&!storage.set(scope,JSON.stringify(next))){status.textContent="Browser storage unavailable.";return}
+    links=next;render();status.textContent=vault?"Updated for this view.":"Saved in this browser.";
+  }
+  function render(){
+    list.replaceChildren();
+    for(const raw of links){
+      const name=provider(raw);
+      const a=node("a","Watch on "+name+" ↗");
+      a.href=raw;a.target="_blank";a.rel="noopener noreferrer";
+      const remove=action("×",()=>update(links.filter(l=>l!==raw)));
+      remove.ariaLabel="Remove "+name+" link";
+      const pair=node("div","","actions");pair.append(a,remove);list.append(pair);
+    }
+  }
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const raw=url.value.trim(),name=provider(raw);
+    if(!name){status.textContent="Enter a supported HTTPS title link, not a homepage.";return}
+    const next=links.filter(l=>provider(l)!==name);
+    if(next.length>=8){status.textContent="Remove one of your eight links first.";return}
+    update([...next,raw]);url.value="";
+  };
+  const add=node("button","Save watch link","gold");add.type="submit";
+  form.append(add,status,node("small",vault?"Private profile · This view only.":"Only in this browser. Use public title links without personal tokens."),node("small",Object.values(providers).join(" · ")));
+  tools.append(node("summary","Add OTT link"),form);
+  render();box.append(node("h3","Where to watch"),list,tools);
+  return box;
+}

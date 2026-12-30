@@ -60,3 +60,27 @@ def test_new_discovery_flows(client):
     rails = client.get("/api/v1/explore/shelves").json()
     assert rails["Bollywood essentials"] and all(i["language"] == "hi" for i in rails["Bollywood essentials"])
     assert rails["Under 90 minutes"] and all(0 < i["minutes"] < 90 for i in rails["Under 90 minutes"])
+
+
+def test_personalized_mix(client):
+    result = explore(Explore(query="I liked Interstellar"))
+    assert result["anchor"] == 157336
+    base = dict(anchor=result["anchor"], candidates=[int(i["id"]) for i in result["items"]])
+    url = "/api/v1/explore/mix"
+    response = client.post(url, json=base)
+    assert response.status_code == 200
+    items = response.json()["items"]
+    assert [i["kind"] for i in items] == ["films", "series", "anime", "music", "novels"]
+    assert [i["title"] for i in items] == [
+        "The Martian",
+        "Dark",
+        "Steins;Gate",
+        "S.T.A.Y.",
+        "Project Hail Mary",
+    ]
+    assert all(i["reason"] and i["poster"] for i in items)
+    seen = [f"{i['kind']}:{i['id']}" for i in items]
+    updated = client.post(url, json=dict(**base, seen=seen, favorites=[862])).json()["items"]
+    assert all(f"{i['kind']}:{i['id']}" not in seen for i in updated)
+    assert client.post(url, json=dict(anchor=157336, candidates=[157336])).status_code == 422
+    assert explore(Explore(query="I enjoyed Toy Story"))["anchor"] == 862

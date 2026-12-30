@@ -227,7 +227,7 @@ async function chat(){
   else if(features.ai&&profile&&!vault)choices.cloud="Cloud AI";
   const mode=options("Mode",choices,form);
   if(choices.cloud)mode.value="cloud";
-  const examples={auto:"Try “anime like Naruto”",films:"Hindi comedies under two hours",series:"Mirzapur 2",anime:"Naruto",music:"Arijit Singh",novels:"Harry Potter"};
+  const examples={auto:"I liked Interstellar",films:"Hindi comedies under two hours",series:"Mirzapur 2",anime:"Naruto",music:"Arijit Singh",novels:"Harry Potter"};
   q.ariaLabel="Ask for a recommendation";
   catalog.onchange=()=>{
     q.placeholder=examples[catalog.value];
@@ -259,7 +259,7 @@ async function chat(){
   }
   q.maxLength=280;q.required=true;q.placeholder="Films like Interstellar";
   const send=node("button","Send","gold");
-  catalog.onchange();form.append(q,send);panel.append(action("Advanced movie filters",()=>{dispose();ask()}),log,form);
+  catalog.onchange();form.append(q,send);panel.append(node("p","Tell me a film you liked for one pick in each catalog. Or select a single catalog below."),action("Advanced movie filters",()=>{dispose();ask()}),log,form);
   log.setAttribute("aria-live","polite");
   form.onsubmit=run(async e=>{
     e.preventDefault();if(send.disabled)return;
@@ -271,7 +271,9 @@ async function chat(){
       const more=/^(more|another|next)\b/i.test(text);
       const detected=/\b(anime|movies?|films?|series|tv shows?|shows?(?! me\b)|songs?|music|tracks?|albums?|novels?|books?)\b/i.exec(text)?.[0].toLowerCase();
       const inferred=!detected?context.kind||"films":detected==="anime"?"anime":/song|music|track|album/.test(detected)?"music":/novel|book/.test(detected)?"novels":/series|show/.test(detected)?"series":"films";
-      const target=catalog.value==="auto"?inferred:catalog.value;
+      const liked=/^(?:i\s+)?(?:really\s+)?(?:liked?|loved?|enjoyed|just watched|watched|my favou?rite (?:movie|film) is)\s+/i.test(text);
+      const together=catalog.value==="auto"&&mode.value==="cloud"&&features.free_ai&&(liked||more&&context.mix);
+      const target=together?"films":catalog.value==="auto"?inferred:catalog.value;
       if(target!==context.kind){context={};last=[];turns.length=0}
       turns.push(text);log.append(node("strong",text));
       if(target!=="films"){
@@ -288,14 +290,47 @@ async function chat(){
         }catch(err){msg.textContent=err.status===429?"Please wait a minute before asking again.":"Catalog temporarily unavailable. Try again."}
         return
       }
-      if(/\b(watched|like|similar to|loved)\b/i.test(text)){context={};last=[]}
+      if(liked||/\b(watched|like|similar to|loved)\b/i.test(text)){context={};last=[]}
       const query=more?context.query||"":text;
-      const body={...context,query,exclude:more?last.slice(-500).map(i=>+i.id):[]};
+      const body={...context,query,exclude:more?last.filter(i=>i.kind==="films").slice(-500).map(i=>+i.id):[]};
+      delete body.mix;
       delete body.kind;
       if(/\d/.test(text))delete body.minutes;
       if(/\b(in|hindi|english|korean|japanese)\b/i.test(text))delete body.language;
       if(!more&&/[a-z]/i.test(text)&&!/(under|minutes|hours|^in )/i.test(text))delete body.mood;
       const result=await api("explore",body);
+      if(together&&result.anchor&&result.items.length){
+        const previous=more?last:[];
+        const seen=[...entries.keys(),...previous.map(key)].slice(-600);
+        const favorites=[...entries.values()].filter(i=>i.kind==="films"&&i.score>=4).slice(-30).map(i=>+i.id);
+        const mix=await api("explore/mix",{anchor:result.anchor,candidates:result.items.map(i=>+i.id),favorites,seen});
+        context={query,kind:"films",mix:true};last=[...previous,...mix.items];
+        const group=node("section","","tasteMix");
+        group.append(node("h3","Because you liked "+mix.title));
+        for(const item of mix.items){
+          const b=action("",()=>{
+            const pos=studio.scrollTop;
+            openItem(item);
+            detail.addEventListener("close",()=>{
+              if(panel.contains(group)&&!studio.open&&!detail.open){
+                studio.showModal();studio.scrollTop=pos;b.focus({preventScroll:true});
+              }
+            },{once:true});
+          });
+          b.className="mixPick";
+          const copy=node("span","");
+          copy.append(node("small",item.kind==="films"?"Movie":labels[item.kind]),node("strong",item.title),node("small",[item.subtitle,item.connection].filter(Boolean).join(" · ")),node("span",item.reason));
+          b.append(coverImage(item),copy);group.append(b);
+        }
+        log.append(group);
+        group.scrollIntoView({block:"start"});
+        const movie=mix.items[0];
+        api("assistant/free",{kind:"films",ids:[+movie.id],anchor:result.anchor,query}).then(data=>{
+          if(data.answer&&group.isConnected)group.append(node("p","Cloud AI · "+data.answer));
+        }).catch(()=>{});
+        return;
+      }
+      if(together&&!result.anchor)log.append(node("p","I couldn’t identify that film in the archive. Try the exact title and year. Here are search matches."));
       const picks=result.items.slice(0,5);
       context={kind:target,query,minutes:result.minutes,language:result.language,mood:result.mood,seeds:result.anchor?[result.anchor]:body.seeds||[]};
       last=more?[...last,...picks]:picks;
@@ -320,6 +355,6 @@ async function chat(){
         }
         catch(err){msg.textContent=original+(err.status===429?" · AI limit reached. Try again in a minute.":" · Cloud AI unavailable. Try on-device generative AI.")}
       }
-    }finally{send.disabled=false;mode.disabled=false;catalog.disabled=false;if(form.isConnected&&studio.open){q.focus({preventScroll:true});log.querySelector("strong:last-of-type")?.scrollIntoView({block:"start"})}}
+    }finally{send.disabled=false;mode.disabled=false;catalog.disabled=false;if(form.isConnected&&studio.open){q.focus({preventScroll:true});log.querySelector(":scope > strong:last-of-type")?.scrollIntoView({block:"start"})}}
   });q.focus();
 }
