@@ -100,6 +100,7 @@ def parse(kind, data):
             a = row["attributes"]
             if a.get("nsfw") or a.get("ageRating") == "R18":
                 continue
+            before = len(results)
             add(
                 row["id"],
                 a["canonicalTitle"],
@@ -110,6 +111,18 @@ def parse(kind, data):
                 minutes=a.get("episodeLength"),
                 backup=(a.get("posterImage") or {}).get("large"),
             )
+            if len(results) > before:
+                titles = a.get("titles") or {}
+                results[-1]["alias"] = next(
+                    (
+                        titles[k][:500]
+                        for k in ("en", "en_us", "en_jp", "ja_jp")
+                        if titles.get(k) and titles[k] != a["canonicalTitle"]
+                    ),
+                    "",
+                )
+                if a.get("subtype") in ("movie", "TV"):
+                    results[-1]["anime_type"] = "Movie" if a["subtype"] == "movie" else "Show"
     elif kind == "novels":
         for b in data["docs"]:
             author = ", ".join((b.get("author_name") or [])[:2])
@@ -316,7 +329,7 @@ async def discover_external(kind: External, q: str = Query(min_length=1, max_len
         )
     elif kind == "music":
         params = dict(term=q, entity="song", limit=48, explicit="No")
-    name = cache.key("discovery", "seasons1" if kind == "series" else "covers3", kind, q.casefold())
+    name = cache.key("discovery", "seasons1" if kind == "series" else "covers5", kind, q.casefold())
     hit = _recent.get(name)
     if hit and hit[0] > monotonic():
         _recent.move_to_end(name)

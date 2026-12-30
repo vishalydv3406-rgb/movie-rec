@@ -31,6 +31,7 @@ from . import (
     recommend,
     releases,
     services,
+    watch,
 )
 from .db import Movie, database_url, make_engine
 
@@ -108,6 +109,10 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
                 response.headers["Vercel-CDN-Cache-Control"] = (
                     "public, s-maxage=600, stale-while-revalidate=3600"
                 )
+        elif path.startswith("/api/v1/watch/") and request.method == "GET" and response.status_code == 200:
+            response.headers["Cache-Control"] = (
+                "public, max-age=300, s-maxage=900, stale-while-revalidate=300"
+            )
         elif path.startswith("/api/v1/"):
             response.headers["Cache-Control"] = "no-store"
         elif path == "/" and response.status_code == 200 and request.method == "GET":
@@ -165,6 +170,7 @@ def create_app(url: str | None = None, secret: str | None = None) -> FastAPI:
     app.include_router(community.router)
     app.include_router(services.router)
     app.include_router(releases.router)
+    app.include_router(watch.router)
 
     @app.get("/sw.js", include_in_schema=False)
     def worker():

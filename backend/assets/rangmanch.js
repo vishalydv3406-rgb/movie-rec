@@ -190,15 +190,11 @@ function poster(item){
   if(item.genres?.length||item.minutes)el("meta").textContent=[item.subtitle,item.rating?"★ "+item.rating+"/10":"",item.genres?.join(" · "),item.language?.toUpperCase(),item.minutes?item.minutes+" min"+(["anime","series"].includes(item.kind)?" / episode":""):""].filter(Boolean).join(" · ");
 }
 function enhanceDetail(item){
+  el("watchJump")?.remove();
   for(const id of ["video","credits","universe","extras"])el(id).replaceChildren();
   const box=el("extras"),id=key(item),record=journal.get(id)||{};
   const row=node("div","","actions");
   if(item.kind==="films")row.append(action("Share film",e=>share(e.currentTarget,[item])));
-  if(!["music","novels"].includes(item.kind)){
-    const watch=node("a","Check JustWatch ↗");
-    watch.target="_blank";watch.rel="noopener noreferrer";
-    watch.href="https://www.justwatch.com/in/search?q="+encodeURIComponent(item.title);row.append(watch);
-  }
   const track=node("details",""),form=node("form","","filters"),status=node("p",record.done?"Completed · "+new Date(record.done).toLocaleDateString():profile&&!vault?"Progress syncs to your account.":"Progress stays in this browser.");
   track.append(node("summary","Progress & collections"),form,status);
   function number(label,name,max){
@@ -341,7 +337,55 @@ if(/^#films=\d{1,10}(,\d{1,10}){0,39}$/.test(location.hash)){
 }
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 
-// Provider shortcuts are searches. Only the viewer can add a direct watch URL.
+// Only show verified India offers. Keep personal links separate from the feed.
+function indiaOffers(item){
+  const region=node("div","","indiaOffers");
+  region.tabIndex=-1;
+  const jump=action("Where to watch",()=>{
+    region.focus({preventScroll:true});
+    region.scrollIntoView({block:"center"});
+  });
+  jump.id="watchJump";el("save").after(jump);
+  const status=node("small","");
+  status.setAttribute("role","status");
+  const offers=node("div","","platforms");
+  const source=node("a","Check JustWatch India ↗");
+  source.target="_blank";source.rel="noopener noreferrer";
+  source.href="https://www.justwatch.com/in/search?q="+encodeURIComponent(item.title);
+  const season=item.kind==="series"&&(item.season||item.subtitle?.match(/^Season (\d+)/)?.[1]);
+  const title=node("h3","Where to watch · India"+(season?" · Season "+season:""));
+  const query=new URLSearchParams({title:item.title});
+  const year=String(item.subtitle||"").match(/^\d{4}/)?.[0];
+  if(season)query.set("season",season);
+  else if(year)query.set("year",year);
+  if(item.alias)query.set("alias",item.alias);
+  if(item.anime_type)query.set("anime_type",item.anime_type);
+  async function load(){
+    status.textContent="Checking Indian streaming services…";
+    offers.replaceChildren();
+    try{
+      const data=await api("watch/"+item.kind+"/"+encodeURIComponent(item.id)+"?"+query);
+      if(!region.isConnected)return;
+      if(data.path){
+        source.href="https://www.justwatch.com"+data.path;
+        source.textContent="Availability via JustWatch India ↗";
+      }
+      status.textContent=data.offers.length?"":data.listed?"Check JustWatch for available offers.":"No confirmed India links for this title"+(season?" and season":"")+".";
+      for(const offer of data.offers){
+        const link=node("a","");
+        link.href=offer.url;link.target="_blank";link.rel="noopener noreferrer";
+        link.append(node("strong",offer.name),node("small",offer.access+" ↗"));
+        offers.append(link);
+      }
+    }catch{
+      status.textContent="Couldn’t check availability right now.";
+      offers.append(action("Retry",load));
+    }
+  }
+  region.append(title,status,offers,source);
+  load();
+  return region;
+}
 function watchOptions(item){
   const providers={
     "netflix.com":"Netflix","primevideo.com":"Prime Video","amazon.in":"Amazon India",
@@ -396,7 +440,7 @@ function watchOptions(item){
   };
   const add=node("button","Save watch link","gold");add.type="submit";
   form.append(add,status,node("small",vault?"Private profile · This view only.":"Only in this browser. Use public title links without personal tokens."),node("small",Object.values(providers).join(" · ")));
-  tools.append(node("summary","Add OTT link"),form);
-  render();box.append(node("h3","Where to watch"),list,tools);
+  tools.append(node("summary","Add a personal OTT link"),form);
+  render();box.append(indiaOffers(item),list,tools);
   return box;
 }

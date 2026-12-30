@@ -74,7 +74,7 @@ async function unlockDevice({username,password}){
 async function api(path,body,method=body?"POST":"GET",retry=true){
   const response=await fetch("/api/v1/"+path,{
     method, headers:{"X-Matinee":"browser","Content-Type":"application/json"},
-    body:body?JSON.stringify(body):undefined,cache:method==="GET"&&/^(features$|discover\/|trailer\/|explore\/film\/)/.test(path)?"default":"no-store"
+    body:body?JSON.stringify(body):undefined,cache:method==="GET"&&/^(features$|watch\/|discover\/|trailer\/|explore\/film\/)/.test(path)?"default":"no-store"
   });
   if(response.status===401 && retry && !path.startsWith("browser/") && !path.startsWith("auth/")){
     renewal ??= api("browser/refresh",{}).finally(()=>{renewal=null});
